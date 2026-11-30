@@ -91,22 +91,26 @@ private:
     bool hexMode_ = false;
     bool showTimestamp_ = true;
 
-    // A single LogManager::bulkChanged() already costs about as much as
+    // A single LogManager bulk change already costs about as much as
     // rebuilding this whole (capacity_-capped) document once -- see
     // LogManager::appendBatch(). A device dumping a huge stored log can
-    // still fire that many times in a row in quick succession (once per
+    // still trigger that many times in a row in quick succession (once per
     // dataReceived chunk), and doing the actual rebuild on every single one
     // just multiplies that cost back out again. bulkFlushTimer_ collapses
-    // any run of back-to-back bulkChanged()s that are still arriving faster
+    // any run of back-to-back bulk changes that are still arriving faster
     // than it can fire into exactly one rebuild, timed from whenever things
     // actually go quiet -- entries() already holds the final, settled state
     // by the time that happens, so nothing about the *content* of that one
-    // rebuild depends on how many bulkChanged()s got coalesced into it.
-    // pendingBulkRebuild_ additionally suppresses the normal incremental
-    // handlers while a coalesced rebuild is outstanding, since reconciling
-    // "a few more lines trickled in normally" with "a from-scratch rebuild
-    // is about to blow all of that away anyway" isn't worth the complexity
-    // -- the eventual rebuild already reflects everything.
-    bool pendingBulkRebuild_ = false;
+    // rebuild depends on how many bulk changes got coalesced into it.
+    //
+    // pendingDocumentRebuild_ only ever suppresses the *document* edits
+    // (lineAppended/lineEvicted) that arrive while a coalesced rebuild is
+    // outstanding -- the row-level signals (begin/endInsertRows, model
+    // reset) are never skipped, because a QAbstractItemModel whose row count
+    // changes without them is simply broken. Reconciling "a few more lines
+    // trickled in normally" with "a from-scratch rebuild is about to blow all
+    // of that away anyway" isn't worth the complexity: the eventual rebuild
+    // already reflects everything.
+    bool pendingDocumentRebuild_ = false;
     QTimer *bulkFlushTimer_;
 };

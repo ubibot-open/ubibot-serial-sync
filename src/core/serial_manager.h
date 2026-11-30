@@ -53,6 +53,11 @@ public:
     static QList<qint32> standardBaudRates();
 
     explicit SerialManager(QObject *parent = nullptr);
+    // Closes the port without emitting closed(): this object is a *member* of
+    // AppController, so it is destroyed while AppController's own members are
+    // already gone -- and the closed() handler stops timers and appends to a
+    // LogManager that no longer exists at that point. There is nothing left
+    // to react to at teardown anyway.
     ~SerialManager() override;
 
     bool open(const SerialConfig &cfg, QString *error = nullptr);

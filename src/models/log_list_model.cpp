@@ -17,26 +17,27 @@ QString dirTag(LogKind k) {
 
 LogListModel::LogListModel(LogManager *manager, QObject *parent)
     : QAbstractListModel(parent), manager_(manager) {
-    // See the header comment on bulkFlushTimer_/pendingBulkRebuild_ -- a
-    // short debounce so a whole run of back-to-back bulkChanged()s (a
-    // device dumping a huge stored log, arriving as many separate
-    // dataReceived chunks in quick succession) collapses into exactly one
-    // rebuild, timed from whenever they actually stop rather than firing
-    // once per chunk.
+    // See the header comment on bulkFlushTimer_/pendingDocumentRebuild_ -- a
+    // short debounce so a whole run of back-to-back bulk changes (a device
+    // dumping a huge stored log, arriving as many separate dataReceived
+    // chunks in quick succession) collapses into exactly one document
+    // rebuild, timed from whenever they actually stop rather than once per
+    // chunk. The model reset itself is not deferred: it happens in
+    // bulkChangeBegan/Ended, around the mutation.
     bulkFlushTimer_ = new QTimer(this);
     bulkFlushTimer_->setSingleShot(true);
     bulkFlushTimer_->setInterval(50);
     connect(bulkFlushTimer_, &QTimer::timeout, this, [this] {
-        pendingBulkRebuild_ = false;
-        beginResetModel();
-        endResetModel();
-        emit lineCountChanged();
+        pendingDocumentRebuild_ = false;
         emit rebuildNeeded();
     });
 
+    // The *document* is what gets rebuilt from scratch, not the model: rows
+    // are still announced one batch at a time below, so the model's own
+    // bookkeeping stays exactly as correct as an incremental append's.
     connect(manager_, &LogManager::entriesAboutToBeEvicted, this, [this](int count) {
-        if (pendingBulkRebuild_) return;  // an eventual rebuild will already reflect this
         beginRemoveRows(QModelIndex(), 0, count - 1);
+        if (pendingDocumentRebuild_) return;  // a pending rebuild drops these lines anyway
         // Fires before LogManager actually erases entries()[0..count-1], so
         // they're still the about-to-be-evicted entries here -- computed
         // fresh from current hexMode_/showTimestamp_ rather than cached
@@ -55,18 +56,15 @@ LogListModel::LogListModel(LogManager *manager, QObject *parent)
         for (int i = 0; i < n; ++i) totalLength += linePlainText(entries.at(i)).length() + 1;  // +1 per "\n"
         emit lineEvicted(totalLength);
     });
-    connect(manager_, &LogManager::entriesEvicted, this, [this] {
-        if (pendingBulkRebuild_) return;
-        endRemoveRows();
-    });
+    connect(manager_, &LogManager::entriesEvicted, this, [this] { endRemoveRows(); });
     connect(manager_, &LogManager::entriesAppended, this, [this](int count) {
-        if (pendingBulkRebuild_) return;  // an eventual rebuild will already reflect this
         const auto &entries = manager_->entries();
         const int first = entries.size() - count;
         const int last = entries.size() - 1;
         beginInsertRows(QModelIndex(), first, last);
         endInsertRows();
         emit lineCountChanged();
+        if (pendingDocumentRebuild_) return;  // the eventual rebuild already includes these
         // One concatenated string and one lineAppended() for the whole
         // batch, not one per line -- see LogManager::entriesAppended.
         QString text;
@@ -76,21 +74,24 @@ LogListModel::LogListModel(LogManager *manager, QObject *parent)
         }
         emit lineAppended(text);
     });
-    // Doesn't rebuild immediately -- see bulkFlushTimer_'s header comment.
-    // entries() already reflects the final, settled state whenever the
-    // debounced rebuild actually runs, regardless of how many bulkChanged()
-    // (or ignored entriesAppended/entriesAboutToBeEvicted, above) fired
-    // while it was pending.
-    connect(manager_, &LogManager::bulkChanged, this, [this] {
-        pendingBulkRebuild_ = true;
-        bulkFlushTimer_->start();
+    // The reset bracket: LogManager emits Began immediately before rewriting
+    // entries_ and Ended immediately after, so the view is told about the
+    // structure change while it is happening rather than up to 50 ms later.
+    connect(manager_, &LogManager::bulkChangeBegan, this, [this] {
+        pendingDocumentRebuild_ = true;
+        beginResetModel();
+    });
+    connect(manager_, &LogManager::bulkChangeEnded, this, [this] {
+        endResetModel();
+        emit lineCountChanged();
+        bulkFlushTimer_->start();  // the expensive re-render, debounced
     });
     connect(manager_, &LogManager::cleared, this, [this] {
         // Supersedes any rebuild still pending from a just-finished burst --
         // that would otherwise fire moments later and redraw whatever the
         // burst had left behind right after the user cleared it.
         bulkFlushTimer_->stop();
-        pendingBulkRebuild_ = false;
+        pendingDocumentRebuild_ = false;
         beginResetModel();
         endResetModel();
         emit lineCountChanged();
