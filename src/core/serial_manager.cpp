@@ -130,6 +130,13 @@ void SerialManager::handleError(QSerialPort::SerialPortError err) {
     const bool disconnected = err == QSerialPort::ResourceError || err == QSerialPort::PermissionError ||
                                err == QSerialPort::DeviceNotFoundError;
     if (disconnected && port_.isOpen()) {
+        // Drain whatever the driver already buffered before letting go of the
+        // port: when the cable is pulled, the last lines a device sent are
+        // usually sitting in that buffer, and closing straight away throws
+        // away exactly the tail of the session someone is trying to read
+        // (a reset reason, a final error, the response that timed out).
+        const QByteArray tail = port_.readAll();
+        if (!tail.isEmpty()) emit dataReceived(tail);
         emit errorOccurred(tr("Serial port disconnected."));
         close();
         return;

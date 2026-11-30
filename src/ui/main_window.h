@@ -10,6 +10,7 @@
 #endif
 
 class AppController;
+class QCloseEvent;
 
 namespace ui {
 
@@ -32,6 +33,10 @@ public:
 
 protected:
     void changeEvent(QEvent *e) override;
+    // Persists the window geometry on the way out -- the counterpart of the
+    // restore in the constructor (SettingsStore::windowGeometry() had no
+    // caller at all before this).
+    void closeEvent(QCloseEvent *e) override;
 
 private:
     void retranslateUi();

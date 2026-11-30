@@ -34,6 +34,36 @@ QHash<QString, QString> toHash(const QVariantMap &values) {
     return h;
 }
 
+// "text" | "csv" | "hex" -> the LogFileFormat it names plus that format's
+// extension; anything unrecognised falls back to plain text, same as before.
+LogFileFormat logFormatFromName(const QString &format, QString *extension) {
+    if (format == QStringLiteral("csv")) {
+        if (extension) *extension = QStringLiteral(".csv");
+        return LogFileFormat::Csv;
+    }
+    if (format == QStringLiteral("hex")) {
+        if (extension) *extension = QStringLiteral(".hex.txt");
+        return LogFileFormat::HexDump;
+    }
+    if (extension) *extension = QStringLiteral(".log");
+    return LogFileFormat::PlainText;
+}
+
+// Drops path separators and every character Windows forbids in a file name:
+// a base name typed into SaveLogDialog must never be able to steer the write
+// outside the folder the user picked ("./../x") or fail with a bare "invalid
+// file name" that says nothing about which character was the problem.
+QString sanitizedFileBaseName(const QString &name) {
+    static const QString kForbidden = QStringLiteral("/\\:*?\"<>|");
+    QString out;
+    out.reserve(name.size());
+    for (const QChar c : name) {
+        if (c.unicode() < 0x20 || kForbidden.contains(c)) continue;
+        out += c;
+    }
+    return out.trimmed();
+}
+
 }  // namespace
 
 AppController::AppController(QObject *parent) : QObject(parent) {
@@ -95,6 +125,38 @@ AppController::AppController(QObject *parent) : QObject(parent) {
         flushRxLineBuffer();
         emit connectionChanged();
     });
+
+    // Queued on purpose: continuous logging writes from inside
+    // LogManager::appendBatch(), and building a new log entry (below) from
+    // within that same call would re-enter it halfway through its own
+    // bookkeeping.
+    connect(&logManager_, &LogManager::continuousLoggingFailed, this,
+            [this](const QString &message) {
+                settings_.setContinuousLoggingEnabled(false);
+                logManager_.append(LogKind::Err,
+                                   tr("Continuous file logging stopped: %1").arg(message).toUtf8());
+                emit statusMessage(tr("Continuous file logging stopped: %1").arg(message));
+            },
+            Qt::QueuedConnection);
+
+    // "Keep logging to disk" is a persisted preference (SaveLogDialog's own
+    // checkbox), so resume it before any port is opened -- otherwise the
+    // checkbox would silently mean "until this process exits" and a restart
+    // would drop the user back to not logging at all, with nothing saying so.
+    if (settings_.continuousLoggingEnabled()) {
+        const QString dir = settings_.lastLogDirectory();
+        if (dir.isEmpty()) {
+            settings_.setContinuousLoggingEnabled(false);  // nothing to resume into
+        } else {
+            logManager_.setContinuousLogging(true, dir, settings_.continuousLogBaseName());
+            if (logManager_.continuousLoggingEnabled()) {
+                logManager_.append(LogKind::Sys,
+                                   tr("Resumed daily log file in %1")
+                                       .arg(QDir::toNativeSeparators(dir))
+                                       .toUtf8());
+            }
+        }
+    }
 
     connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, [this](const QString &code) {
         settings_.setLanguage(code);
@@ -792,6 +854,23 @@ QVariantMap AppController::serialDefaultsForModel(const QString &modelId) const 
     return result;
 }
 
+QVariantMap AppController::lastSerialConfigMap() const {
+    const SerialConfig cfg = settings_.lastSerialConfig();
+    QVariantMap result;
+    // Distinguishes "the user has actually opened a port before" from
+    // "lastSerialConfig() handed back its built-in defaults", so the panel
+    // knows whether to restore these or fall through to the model's own
+    // recommended settings.
+    result[QStringLiteral("present")] = settings_.hasSerialConfig();
+    result[QStringLiteral("portName")] = cfg.portName;
+    result[QStringLiteral("baudRate")] = cfg.baudRate;
+    result[QStringLiteral("dataBits")] = int(cfg.dataBits);
+    result[QStringLiteral("parity")] = int(cfg.parity);
+    result[QStringLiteral("stopBits")] = int(cfg.stopBits);
+    result[QStringLiteral("flowControl")] = int(cfg.flowControl);
+    return result;
+}
+
 QString AppController::suggestedLogBaseName() const {
     QString modelPart = commandModel_->modelId();
     modelPart.replace(QLatin1Char(' '), QLatin1Char('-'));
@@ -807,27 +886,56 @@ QString AppController::suggestedLogDirectory() const {
     return dir;
 }
 
+AppController::LogTarget AppController::resolveLogTarget(const QString &directory, const QString &baseFileName,
+                                                         const QString &format) const {
+    LogTarget target;
+    QString extension;
+    target.format = logFormatFromName(format, &extension);
+
+    target.baseName = sanitizedFileBaseName(baseFileName);
+    if (target.baseName.isEmpty()) target.baseName = sanitizedFileBaseName(suggestedLogBaseName());
+    if (target.baseName.isEmpty()) target.baseName = QStringLiteral("ubibot-log");
+
+    // An empty (or whitespace-only) location field used to mean "write
+    // wherever the process happens to be running from" -- i.e. the install
+    // directory, or a read-only one. Everywhere else this app defaults to the
+    // Documents folder, so do the same here.
+    target.directory = directory.trimmed();
+    if (target.directory.isEmpty()) target.directory = suggestedLogDirectory();
+
+    target.path = QDir(target.directory).filePath(target.baseName + extension);
+    return target;
+}
+
+QString AppController::logFilePath(const QString &directory, const QString &baseFileName,
+                                    const QString &format) const {
+    return resolveLogTarget(directory, baseFileName, format).path;
+}
+
 QString AppController::saveLog(const QString &directory, const QString &baseFileName, const QString &format,
-                                bool autoRotate) {
-    LogFileFormat fmt = LogFileFormat::PlainText;
-    QString ext = QStringLiteral(".log");
-    if (format == QStringLiteral("csv")) {
-        fmt = LogFileFormat::Csv;
-        ext = QStringLiteral(".csv");
-    } else if (format == QStringLiteral("hex")) {
-        fmt = LogFileFormat::HexDump;
-        ext = QStringLiteral(".hex.txt");
-    }
+                                bool autoRotate, bool overwrite) {
+    const LogTarget target = resolveLogTarget(directory, baseFileName, format);
 
-    const QString path = QDir(directory).filePath(baseFileName + ext);
+    // Never truncate somebody's earlier session log (or a hand-edited file)
+    // just because the suggested name happened to be reused; the dialog asks
+    // first and only then passes overwrite = true.
+    if (!overwrite && QFileInfo::exists(target.path))
+        return tr("%1 already exists — choose another name, or confirm replacing it.")
+            .arg(QDir::toNativeSeparators(target.path));
+
     QString error;
-    if (!logManager_.exportToFile(path, fmt, &error)) return error;
+    if (!logManager_.exportToFile(target.path, target.format, &error)) return error;
 
-    settings_.setLastLogDirectory(directory);
+    settings_.setLastLogDirectory(target.directory);
     settings_.setContinuousLoggingEnabled(autoRotate);
-    logManager_.setContinuousLogging(autoRotate, directory, baseFileName);
+    settings_.setContinuousLogBaseName(target.baseName);
+    logManager_.setContinuousLogging(autoRotate, target.directory, target.baseName);
+    // If the file couldn't be opened, LogManager already switched the
+    // feature back off and reported it (see its continuousLoggingFailed
+    // handler in the constructor) -- the export above still succeeded, so
+    // this stays a success from the dialog's point of view.
 
-    emit statusMessage(tr("Log saved to %1").arg(path));
+    emit statusMessage(tr("Log saved to %1").arg(QDir::toNativeSeparators(target.path)));
     return QString();
 }
 

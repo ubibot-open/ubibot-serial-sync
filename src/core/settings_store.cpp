@@ -25,6 +25,7 @@ constexpr auto kWindowGeometry = "window/geometry";
 constexpr auto kLastLogDir = "log/lastDirectory";
 constexpr auto kCommandHistory = "send/history";
 constexpr auto kContinuousLogging = "log/continuousEnabled";
+constexpr auto kContinuousLogBaseName = "log/continuousBaseName";
 constexpr auto kLogFontFamily = "log/fontFamily";
 constexpr auto kLogFontSize = "log/fontSize";
 constexpr auto kSystemFontFamily = "app/fontFamily";
@@ -93,6 +94,12 @@ SerialConfig SettingsStore::lastSerialConfig() const {
     return cfg;
 }
 
+bool SettingsStore::hasSerialConfig() const {
+    // setLastSerialConfig() writes all six keys together, so any one of them
+    // being present means a real config was stored.
+    return QSettings().contains(kBaud);
+}
+
 void SettingsStore::setLastSerialConfig(const SerialConfig &cfg) {
     QSettings s;
     s.setValue(kPort, cfg.portName);
@@ -149,6 +156,14 @@ bool SettingsStore::continuousLoggingEnabled() const {
 
 void SettingsStore::setContinuousLoggingEnabled(bool enabled) {
     QSettings().setValue(kContinuousLogging, enabled);
+}
+
+QString SettingsStore::continuousLogBaseName() const {
+    return QSettings().value(kContinuousLogBaseName).toString();
+}
+
+void SettingsStore::setContinuousLogBaseName(const QString &baseName) {
+    QSettings().setValue(kContinuousLogBaseName, baseName);
 }
 
 QVector<CustomCommandTemplate> SettingsStore::customTemplates() const {

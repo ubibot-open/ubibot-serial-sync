@@ -120,7 +120,10 @@ QString LogManager::formatLine(const LogEntry &e, LogFileFormat format) {
 
 bool LogManager::exportToFile(const QString &path, LogFileFormat format, QString *error) const {
     const QString dir = QFileInfo(path).absolutePath();
-    if (!dir.isEmpty()) QDir().mkpath(dir);
+    if (!dir.isEmpty() && !QDir().mkpath(dir)) {
+        if (error) *error = tr("Cannot create the folder %1.").arg(QDir::toNativeSeparators(dir));
+        return false;
+    }
 
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
@@ -135,7 +138,20 @@ bool LogManager::exportToFile(const QString &path, LogFileFormat format, QString
 
     for (const LogEntry &e : entries_) out << formatLine(e, format) << '\n';
 
+    // flush() before checking: it is what pushes the stream's own buffer
+    // into the QFile, so status()/error() below see the real outcome of the
+    // last chunk rather than "nothing failed yet".
+    out.flush();
+    const bool ok = out.status() == QTextStream::Ok && file.error() == QFileDevice::NoError;
+    const QString writeError = file.errorString();
     file.close();
+
+    if (!ok) {
+        // A half-written file must not be reported as saved: whatever is on
+        // disk is a truncated log the user would only notice much later.
+        if (error) *error = writeError.isEmpty() ? tr("Writing the log file failed.") : writeError;
+        return false;
+    }
     return true;
 }
 
@@ -156,6 +172,17 @@ void LogManager::setContinuousLogging(bool enabled, const QString &dir, const QS
     }
 }
 
+void LogManager::failContinuous(const QString &message) {
+    if (!continuousEnabled_) return;
+    continuousEnabled_ = false;
+    if (continuousFile_.isOpen()) {
+        continuousStream_.setDevice(nullptr);
+        continuousFile_.close();
+    }
+    continuousDate_ = QDate();
+    emit continuousLoggingFailed(message);
+}
+
 void LogManager::rotateContinuousFile(const QDate &date) {
     if (continuousFile_.isOpen()) {
         continuousStream_.setDevice(nullptr);
@@ -169,14 +196,33 @@ void LogManager::rotateContinuousFile(const QDate &date) {
         continuousStream_.setDevice(&continuousFile_);
         continuousStream_.setEncoding(QStringConverter::Utf8);
         continuousDate_ = date;
+        return;
     }
+
+    // Silently skipping the write here is what used to make "keep logging to
+    // disk" look like it worked while nothing at all reached the disk (a
+    // removed folder, a read-only or full volume, a lock held elsewhere...).
+    const QString path = continuousFile_.fileName();
+    const QString error = continuousFile_.errorString();
+    failContinuous(tr("Cannot write to %1 — %2").arg(QDir::toNativeSeparators(path), error));
 }
 
 void LogManager::writeContinuous(const LogEntry &e, bool flush) {
+    if (!continuousEnabled_) return;
+
     const QDate today = e.time.date();
     if (today != continuousDate_) rotateContinuousFile(today);
-    if (continuousFile_.isOpen()) {
-        continuousStream_ << formatLine(e, LogFileFormat::PlainText) << '\n';
-        if (flush) continuousStream_.flush();
+    if (!continuousFile_.isOpen()) return;  // rotateContinuousFile() already reported why
+
+    continuousStream_ << formatLine(e, LogFileFormat::PlainText) << '\n';
+    if (flush) continuousStream_.flush();
+
+    // Disk full, the folder being deleted under us, a handle revoked by the
+    // OS -- none of those raise anything by themselves, so they are checked
+    // here rather than only on the next open().
+    if (continuousStream_.status() != QTextStream::Ok || continuousFile_.error() != QFileDevice::NoError) {
+        const QString path = continuousFile_.fileName();
+        const QString error = continuousFile_.errorString();
+        failContinuous(tr("Writing to %1 failed — %2").arg(QDir::toNativeSeparators(path), error));
     }
 }
