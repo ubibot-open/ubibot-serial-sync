@@ -289,7 +289,18 @@ AppController::AppController(QObject *parent) : QObject(parent) {
             });
 }
 
-AppController::~AppController() = default;
+AppController::~AppController() {
+    // Every QObject child created in the constructor (models, timers, the two
+    // update clients) reaches into the plain members -- logManager_, library_,
+    // settings_ -- through stored pointers, but C++ destroys those members
+    // *before* ~QObject gets round to deleting the children. Deleting the
+    // children here, first, keeps every backend alive for the children's whole
+    // lifetime -- and means a destructor that one day does touch one of them
+    // can't silently run after it was freed. Anything added as a child later
+    // is covered automatically.
+    const QObjectList owned = children();
+    for (QObject *child : owned) delete child;
+}
 
 // Reads back QCoreApplication::applicationVersion() (set in main.cpp from
 // the same APP_VERSION compile definition) rather than hardcoding its own

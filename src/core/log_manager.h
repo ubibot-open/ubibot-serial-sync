@@ -97,14 +97,20 @@ signals:
     void entriesAboutToBeEvicted(int count);
     void entriesEvicted();
 
-    // Fired instead of the incremental entriesAppended/entriesAboutToBeEvicted
-    // pair above when a single appendBatch() touches enough lines (added
-    // and/or evicted) that rendering each individually would cost more than
-    // just throwing away the data monitor's whole document and rebuilding it
-    // fresh from entries() (already capped at capacity_, so that rebuild's
-    // cost doesn't grow with how big the batch was). See LogListModel and
-    // appendBatch()'s kBulkThreshold.
-    void bulkChanged();
+    // Bracket a wholesale replacement of the scrollback -- what appendBatch()
+    // does when one call adds and/or evicts more than kBulkThreshold lines.
+    // The pair straddles the actual mutation (began -> entries_ rewritten ->
+    // ended) so a QAbstractItemModel can hold beginResetModel()/
+    // endResetModel() around it. Firing only afterwards would leave a window
+    // in which rowCount() has already changed while every view still holds
+    // the old one -- a plain contract violation, and the reason this used to
+    // be one signal that a 50 ms timer acted on.
+    //
+    // The expensive half (re-rendering the data monitor's whole document) is
+    // still debounced on top of this; only the reset itself is synchronous.
+    // See LogListModel's handling.
+    void bulkChangeBegan();
+    void bulkChangeEnded();
 
 private:
     // `flush` is false when called from a loop that will flush once itself

@@ -74,9 +74,14 @@ void LogManager::appendBatch(LogKind kind, const QList<QByteArray> &lines) {
     // plain (uncolored) text. Past this many touched lines in one go,
     // rebuilding the whole (capacity_-capped, so bounded regardless of
     // batch size) document from scratch is cheaper than editing it
-    // incrementally -- see LogListModel's bulkChanged handling.
+    // incrementally -- see LogListModel's bulkChangeBegan handling.
     static constexpr int kBulkThreshold = 300;
     const bool bulk = (evictCount + toKeep) > kBulkThreshold;
+
+    // A bulk change replaces the whole scrollback, so its reset bracket has
+    // to straddle the mutation rather than describe it afterwards -- see the
+    // signals' own comment.
+    if (bulk) emit bulkChangeBegan();
 
     if (evictCount > 0) {
         if (!bulk) emit entriesAboutToBeEvicted(evictCount);
@@ -87,7 +92,7 @@ void LogManager::appendBatch(LogKind kind, const QList<QByteArray> &lines) {
     entries_.reserve(entries_.size() + toKeep);
     for (int i = keepFrom; i < batch.size(); ++i) entries_.push_back(batch.at(i));
 
-    if (bulk) emit bulkChanged();
+    if (bulk) emit bulkChangeEnded();
     else emit entriesAppended(toKeep);
     emit countersChanged(rxBytes_, txBytes_);
 }

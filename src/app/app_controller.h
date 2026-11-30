@@ -541,6 +541,11 @@ private:
     void reconcileSelectedPort();
     QTimer *portRefreshTimer_;
 
+    // Plain members, deliberately: nothing here is a QObject child, so
+    // ~AppController() deletes the QObject children (the models/timers/clients
+    // below) *before* these are torn down -- every model holds a pointer into
+    // logManager_/library_/settings_. See ~AppController(); anything that must
+    // outlive the children belongs in this group.
     DeviceLibrary library_;
     SettingsStore settings_;
     SerialManager serial_;

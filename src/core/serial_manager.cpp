@@ -11,7 +11,10 @@ SerialManager::SerialManager(QObject *parent) : QObject(parent) {
 }
 
 SerialManager::~SerialManager() {
-    close();
+    // Deliberately not close(): see the header. The QSerialPort member below
+    // releases the handle on its own, and no signal is emitted from a
+    // destructor here.
+    if (port_.isOpen()) port_.close();
 }
 
 QVector<SerialManager::PortInfo> SerialManager::availablePorts() {
