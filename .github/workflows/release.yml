@@ -171,9 +171,12 @@ jobs:
           $missing = $required | Where-Object { -not (Test-Path "deploy\${{ env.APP_NAME }}\$_") }
           if ($missing) { throw "MSVC runtime missing from deploy folder: $($missing -join ', ')" }
 
-      # The PE header's minimum-OS fields come from CMakeLists.txt's
-      # /SUBSYSTEM:WINDOWS,10.0. Verify the linker actually took it, since a
-      # silent fallback to 6.0 (the MSVC default) is exactly what makes old
+      # Guards the exe declaring Windows 10 as its minimum, which comes from
+      # CMakeLists.txt's /SUBSYSTEM:WINDOWS,10.0. This is safe only because the
+      # MSVC linker also embeds a manifest listing the Windows 10 supportedOS
+      # GUID; a 10.0 subsystem version without that manifest (which is what GNU
+      # ld produces) is refused by the loader as 0xC000007B. Verify the linker
+      # took it, since a silent fallback to 6.0 is exactly what makes old
       # systems report a bogus "icu.dll not found" instead of "this app needs
       # a newer Windows".
       - name: Verify minimum Windows version in the exe
