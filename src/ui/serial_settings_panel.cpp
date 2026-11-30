@@ -38,6 +38,15 @@ void fillOptions(ComboBox *combo, const QVariantList &options) {
 
 int intData(const ComboBox *combo) { return combo->currentData().toInt(); }
 
+// Selects `value` in `combo` by its data (the raw QSerialPort enum int), or
+// leaves the current row alone when this build doesn't offer that value --
+// e.g. a baud rate saved by a newer version, or a config from a device whose
+// recommended settings aren't in the standard list.
+void selectComboData(ComboBox *combo, const QVariant &value) {
+    const int i = combo->findData(value.toInt());
+    if (i >= 0) combo->setCurrentIndex(i);
+}
+
 }  // namespace
 
 SerialSettingsPanel::SerialSettingsPanel(AppController *controller, QWidget *parent)
@@ -216,9 +225,14 @@ SerialSettingsPanel::SerialSettingsPanel(AppController *controller, QWidget *par
     connect(controller_, &AppController::currentLanguageChanged, this, &SerialSettingsPanel::rebuildOptionCombos);
 
     rebuildOptionCombos();
-    // QML defaults: 8 data bits, no parity, 1 stop bit, no flow control
+    // Classic serial defaults: 8 data bits, no parity, 1 stop bit, no flow
+    // control -- only used as the baseline when there's nothing stored yet.
     dataBitsCombo_->setCurrentIndex(qMax(0, dataBitsCombo_->findData(8)));
-    applyModelSerialDefaults();
+    // A config the user actually opened a port with expresses a deliberate
+    // choice, so it outranks the selected model's recommended settings.
+    // Re-applying the model defaults over it was why every launch dropped
+    // back to 115200/8-N-1 even though the panel had persisted the real ones.
+    if (!applySavedSerialConfig()) applyModelSerialDefaults();
     syncPortCombo();
     retranslateUi();
     updateConnectionState();
@@ -282,18 +296,32 @@ void SerialSettingsPanel::syncPortCombo() {
     syncingPorts_ = false;
 }
 
+bool SerialSettingsPanel::applySavedSerialConfig() {
+    const QVariantMap saved = controller_->lastSerialConfigMap();
+    if (!saved.value(QStringLiteral("present")).toBool()) return false;
+
+    selectComboData(baudCombo_, saved.value(QStringLiteral("baudRate")));
+    selectComboData(dataBitsCombo_, saved.value(QStringLiteral("dataBits")));
+    selectComboData(parityCombo_, saved.value(QStringLiteral("parity")));
+    selectComboData(stopBitsCombo_, saved.value(QStringLiteral("stopBits")));
+    selectComboData(flowCombo_, saved.value(QStringLiteral("flowControl")));
+
+    // Restoring the port only makes sense if it's plugged in right now --
+    // otherwise leave whatever AppController::reconcileSelectedPort() picked.
+    const QString port = saved.value(QStringLiteral("portName")).toString();
+    if (!port.isEmpty() && controller_->portListModel()->indexOfPortName(port) >= 0)
+        controller_->setSelectedPortName(port);
+    return true;
+}
+
 void SerialSettingsPanel::applyModelSerialDefaults() {
     const QVariantMap d = controller_->serialDefaultsForModel(controller_->currentModelId());
     if (!d.value(QStringLiteral("present")).toBool()) return;
-    const auto select = [](ComboBox *combo, const QVariant &value) {
-        const int i = combo->findData(value.toInt());
-        if (i >= 0) combo->setCurrentIndex(i);
-    };
-    select(baudCombo_, d.value(QStringLiteral("baudRate")));
-    select(dataBitsCombo_, d.value(QStringLiteral("dataBits")));
-    select(parityCombo_, d.value(QStringLiteral("parity")));
-    select(stopBitsCombo_, d.value(QStringLiteral("stopBits")));
-    select(flowCombo_, d.value(QStringLiteral("flowControl")));
+    selectComboData(baudCombo_, d.value(QStringLiteral("baudRate")));
+    selectComboData(dataBitsCombo_, d.value(QStringLiteral("dataBits")));
+    selectComboData(parityCombo_, d.value(QStringLiteral("parity")));
+    selectComboData(stopBitsCombo_, d.value(QStringLiteral("stopBits")));
+    selectComboData(flowCombo_, d.value(QStringLiteral("flowControl")));
 }
 
 void SerialSettingsPanel::updateConnectionState() {

@@ -44,6 +44,12 @@ public:
 
     SerialConfig lastSerialConfig() const;
     void setLastSerialConfig(const SerialConfig &cfg);
+    // True once setLastSerialConfig() has actually stored something -- i.e.
+    // the user has opened a port at least once. Without this, a first run
+    // would look like "a config was saved" (lastSerialConfig() always
+    // returns usable defaults) and the model's own recommended settings
+    // would never be applied.
+    bool hasSerialConfig() const;
 
     QString lastModelId() const;
     void setLastModelId(const QString &id);
@@ -76,6 +82,11 @@ public:
 
     bool continuousLoggingEnabled() const;
     void setContinuousLoggingEnabled(bool enabled);
+    // Base file name of the daily-rotating log that setting above turns on
+    // (SaveLogDialog's "Continue logging to disk"), so a restart resumes the
+    // same "<base>-YYYYMMDD.log" files instead of inventing a new name.
+    QString continuousLogBaseName() const;
+    void setContinuousLogBaseName(const QString &baseName);
 
     // The full "My templates" list, in display order. Small, user-curated
     // (a handful to a few dozen entries at most) -- stored as one JSON

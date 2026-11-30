@@ -9,12 +9,14 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QVBoxLayout>
 
 #include <QLight/CheckBox.h>
+#include <QLight/Dialog.h>
 #include <QLight/LineEdit.h>
 #include <QLight/PushButton.h>
 
@@ -126,8 +128,22 @@ void SaveLogDialog::save() {
     if (dot > 0) baseName = baseName.left(dot);
     static const char *const formats[] = {"text", "csv", "hex"};
     const QString format = QString::fromLatin1(formats[qBound(0, format_->currentIndex(), 2)]);
-    const QString error = controller_->saveLog(QDir::fromNativeSeparators(locationField_->text().trimmed()),
-                                               baseName, format, autoRotate_->isChecked());
+    const QString directory = QDir::fromNativeSeparators(locationField_->text().trimmed());
+
+    // Nothing downstream asks again: saveLog() truncates on overwrite, so a
+    // name that's already taken (yesterday's session log, say) has to be
+    // confirmed here first. Same sanitising/extension as saveLog() itself
+    // applies, so the path checked is exactly the path that gets written.
+    const QString target = controller_->logFilePath(directory, baseName, format);
+    if (QFileInfo::exists(target) &&
+        !QLight::Dialog::confirm(this, tr("Replace existing file?"),
+                                 tr("%1 already exists.\n\nReplace it with this session's log?")
+                                     .arg(QDir::toNativeSeparators(target)),
+                                 tr("Replace"), tr("Cancel")))
+        return;
+
+    const QString error = controller_->saveLog(directory, baseName, format, autoRotate_->isChecked(),
+                                               /*overwrite=*/true);
     if (!error.isEmpty()) {
         errorLabel_->setText(error);
         errorLabel_->show();

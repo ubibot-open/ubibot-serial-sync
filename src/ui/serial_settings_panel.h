@@ -41,6 +41,10 @@ private:
     void retranslateUi();
     void rebuildOptionCombos();
     void syncPortCombo();
+    // Restores the serial settings this user last successfully opened a port
+    // with (see AppController::lastSerialConfigMap()). Returns false on a
+    // first run, when there is nothing to restore.
+    bool applySavedSerialConfig();
     void applyModelSerialDefaults();
     void updateConnectionState();
     void togglePort();

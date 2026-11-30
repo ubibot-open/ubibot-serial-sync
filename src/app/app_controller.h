@@ -349,12 +349,28 @@ public:
     // model overwrites the serial fields" behavior.
     Q_INVOKABLE QVariantMap serialDefaultsForModel(const QString &modelId) const;
 
+    // {present, portName, baudRate, dataBits, parity, stopBits, flowControl}
+    // for the settings this user last actually opened a port with, so the
+    // Serial panel starts on them instead of on 115200/8-N-1. present is
+    // false on a first run (nothing has been opened yet), in which case the
+    // panel applies the selected model's own recommended settings instead.
+    Q_INVOKABLE QVariantMap lastSerialConfigMap() const;
+
     Q_INVOKABLE QString suggestedLogBaseName() const;
     Q_INVOKABLE QString suggestedLogDirectory() const;
+    // The exact path saveLog() would write for the same arguments -- same
+    // sanitising of the base name, same fallback for an empty directory or
+    // base name, same extension for `format` -- so SaveLogDialog can check
+    // for an existing file (and ask before replacing it) without
+    // duplicating any of that logic.
+    Q_INVOKABLE QString logFilePath(const QString &directory, const QString &baseFileName,
+                                     const QString &format) const;
     // format is "text" | "csv" | "hex". Returns an error string on failure,
-    // empty on success.
+    // empty on success. With `overwrite` false an existing file is refused
+    // rather than silently truncated; SaveLogDialog only passes true after
+    // the user confirmed.
     Q_INVOKABLE QString saveLog(const QString &directory, const QString &baseFileName, const QString &format,
-                                 bool autoRotate);
+                                 bool autoRotate, bool overwrite);
 
     QString libraryUpdateState() const { return libraryUpdateState_; }
     QString libraryUpdateMessage() const { return libraryUpdateMessage_; }
@@ -452,6 +468,19 @@ private:
     // logs the final CRC-included payload as hex) the ASCII echo logs the
     // human-typed text, not raw wire bytes.
     QString crcEchoSuffix(const QByteArray &data, bool crc) const;
+
+    // Everything saveLog()/logFilePath() derive from the dialog's three
+    // fields: the resolved (non-empty) directory, the sanitised base name
+    // that can't contain a path separator or an illegal file-name character,
+    // and the format/extension pair the base name goes with.
+    struct LogTarget {
+        QString directory;
+        QString baseName;
+        QString path;
+        LogFileFormat format = LogFileFormat::PlainText;
+    };
+    LogTarget resolveLogTarget(const QString &directory, const QString &baseFileName,
+                               const QString &format) const;
 
     // Sends batchQueue_.steps[batchStepIndex_] and advances batchStepIndex_;
     // called once immediately from startBatchCommand() (so a run's first
