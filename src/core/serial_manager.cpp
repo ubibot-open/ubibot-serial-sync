@@ -145,15 +145,18 @@ void SerialManager::handleError(QSerialPort::SerialPortError err) {
     const bool disconnected = err == QSerialPort::ResourceError || err == QSerialPort::PermissionError ||
                                err == QSerialPort::DeviceNotFoundError;
     if (disconnected && port_.isOpen()) {
-        // Drain whatever the driver already buffered before letting go of the
-        // port: when the cable is pulled, the last lines a device sent are
-        // usually sitting in that buffer, and closing straight away throws
-        // away exactly the tail of the session someone is trying to read
-        // (a reset reason, a final error, the response that timed out).
-        const QByteArray tail = port_.readAll();
-        if (!tail.isEmpty()) emit dataReceived(tail);
-        emit errorOccurred(tr("Serial port disconnected."));
-        close();
+        // Nothing below may run on this call stack. On Windows the error is
+        // delivered from the overlapped-I/O completion routine that the
+        // port's own pending read is still inside, so closing the port -- and
+        // equally, handing the buffered tail to the log views, which rebuilds
+        // a document -- tears that notifier down while it is still executing.
+        // The result is an access violation inside ntdll, which is what
+        // pulling a cable looked like: the window just vanished. Deferring by
+        // one event-loop turn lets the completion routine return first.
+        if (!disconnectQueued_) {
+            disconnectQueued_ = true;
+            QMetaObject::invokeMethod(this, &SerialManager::finishDisconnect, Qt::QueuedConnection);
+        }
         return;
     }
 
@@ -162,4 +165,21 @@ void SerialManager::handleError(QSerialPort::SerialPortError err) {
     const QString message = port_.errorString();
     port_.clearError();
     emit errorOccurred(message);
+}
+
+void SerialManager::finishDisconnect() {
+    disconnectQueued_ = false;
+    // The user may have closed the port in the meantime, in which case there
+    // is nothing left to report and no data left to rescue.
+    if (!port_.isOpen()) return;
+
+    // Drain whatever the driver already buffered before letting go of the
+    // port: when the cable is pulled, the last lines a device sent are
+    // usually sitting in that buffer, and closing straight away throws
+    // away exactly the tail of the session someone is trying to read
+    // (a reset reason, a final error, the response that timed out).
+    const QByteArray tail = port_.readAll();
+    if (!tail.isEmpty()) emit dataReceived(tail);
+    emit errorOccurred(tr("Serial port disconnected."));
+    close();
 }
