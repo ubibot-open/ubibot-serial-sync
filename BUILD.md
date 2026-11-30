@@ -29,6 +29,20 @@ technical details behind how it's put together.
 Open `CMakeLists.txt` as a project, pick a Qt 6.11 kit, and build/run — no
 extra configuration needed.
 
+Running the `.exe` straight out of `build/<config>/` from Explorer works only
+while Qt's `bin` and the toolchain's `bin` are on `PATH` — that is what Qt
+Creator sets up for you, and what a double-click does not. Use the `deploy`
+target to get a folder that runs anywhere:
+
+```
+cmake --build build/Release --target deploy
+```
+
+It copies the executable to `build/Release/deploy` and runs `windeployqt`
+there (Qt DLLs, platform plugins, the MinGW runtime), so
+`build/Release/deploy/UbiBotSerialAssistant.exe` can be double-clicked or
+zipped up.
+
 ### Releasing a Windows build (MinGW)
 
 This is the actual, verified command-line process for producing a

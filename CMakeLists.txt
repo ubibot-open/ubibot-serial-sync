@@ -17,6 +17,14 @@ set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 6.7 REQUIRED COMPONENTS Widgets Svg SerialPort Network LinguistTools Test)
 
+# One line, so a build log always says which Qt and which compiler it actually
+# resolved -- this project's build tree has been configured with a MinGW
+# compiler next to an MSVC Qt prefix in CMAKE_PREFIX_PATH before, and "which
+# Qt did it pick" is the first thing to know when every translation unit
+# starts failing at once.
+message(STATUS "UbiBot: Qt ${Qt6_VERSION} (${Qt6_DIR}) with ${CMAKE_CXX_COMPILER_ID} "
+               "${CMAKE_CXX_COMPILER_VERSION} at ${CMAKE_CXX_COMPILER}")
+
 qt_standard_project_setup(REQUIRES 6.7)
 
 # Fluent-style widget library (vendored, MIT) -- see third_party/qlight/CMakeLists.txt.
@@ -155,16 +163,19 @@ if(WIN32)
         ${CMAKE_CURRENT_BINARY_DIR}/app_version.rc
     )
 
-    # Declare Windows 10 as the minimum in the PE header (the default is 6.0,
-    # i.e. Vista). Qt 6 needs Windows 10 anyway, and an honest minimum makes
-    # the loader show "This application requires a newer version of Windows"
-    # on Windows 7/8.1 instead of the misleading "icu.dll was not found" that
-    # falls out of Qt's own ICU import (icuuc.dll forwards to the OS's
-    # icu.dll, which only exists since Windows 10 1703).
+    # Request the GUI subsystem, but never a subsystem *version*: the loader
+    # rejects an image whose MajorSubsystemVersion is above the version it
+    # reports for itself, and a process without a compatibility manifest
+    # reports 6.x even on Windows 10 -- so "...WINDOWS,10.0" yields
+    # "0xC000007B / the application was unable to start correctly" on the very
+    # systems it is meant to describe. A minimum OS cannot be expressed here;
+    # the OS-version fields of the PE header are informational and are ignored
+    # by the loader, so the binaries simply stay loadable everywhere and Qt's
+    # own requirement (Windows 10) is enforced by the code that runs.
     if(MSVC)
-        target_link_options(UbiBotSerialAssistant PRIVATE /SUBSYSTEM:WINDOWS,10.0)
+        target_link_options(UbiBotSerialAssistant PRIVATE /SUBSYSTEM:WINDOWS)
     else()
-        target_link_options(UbiBotSerialAssistant PRIVATE -Wl,--subsystem,windows:10.0)
+        target_link_options(UbiBotSerialAssistant PRIVATE -Wl,--subsystem,windows)
     endif()
 endif()
 
@@ -185,6 +196,38 @@ install(TARGETS UbiBotSerialAssistant
     BUNDLE DESTINATION .
     RUNTIME DESTINATION bin
 )
+
+# --- optional runnable folder ----------------------------------------------
+# An executable taken straight out of the build tree only starts when Qt's bin
+# and the toolchain's bin happen to be on PATH, which is what Qt Creator
+# arranges and a plain double-click does not -- the result is a loader dialog
+# that says nothing about the real cause. `cmake --build <dir> --target deploy`
+# assembles a self-contained copy under <build>/deploy instead.
+if(WIN32)
+    get_filename_component(_ubibot_qt_bin "${Qt6_DIR}/../../../bin" ABSOLUTE)
+    find_program(UBIBOT_WINDEPLOYQT NAMES windeployqt HINTS "${_ubibot_qt_bin}")
+    if(UBIBOT_WINDEPLOYQT)
+        set(_ubibot_deploy_dir "${CMAKE_BINARY_DIR}/deploy")
+        add_custom_target(deploy
+            COMMAND "${CMAKE_COMMAND}" -E rm -rf "${_ubibot_deploy_dir}"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${_ubibot_deploy_dir}"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "$<TARGET_FILE:UbiBotSerialAssistant>" "${_ubibot_deploy_dir}"
+            COMMAND "${UBIBOT_WINDEPLOYQT}"
+                    $<$<CONFIG:Debug>:--debug>$<$<NOT:$<CONFIG:Debug>>:--release>
+                    --no-translations --no-system-d3d-compiler
+                    "${_ubibot_deploy_dir}/$<TARGET_FILE_NAME:UbiBotSerialAssistant>"
+            DEPENDS UbiBotSerialAssistant
+            # Not the deploy dir: the first command deletes it, and a working
+            # directory that disappears under the shell aborts the target.
+            WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+            COMMENT "Assembling a self-contained copy in ${_ubibot_deploy_dir}"
+            USES_TERMINAL
+        )
+    else()
+        message(STATUS "UbiBot: windeployqt not found; the 'deploy' target is unavailable")
+    endif()
+endif()
 
 # --- core unit tests -------------------------------------------------------
 # The pure-logic helpers behind sending and receiving (CRC framing, HEX <-> text
