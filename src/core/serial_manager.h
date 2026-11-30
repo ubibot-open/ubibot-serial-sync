@@ -83,8 +83,13 @@ signals:
 private slots:
     void handleReadyRead();
     void handleError(QSerialPort::SerialPortError err);
+    void finishDisconnect();
 
 private:
     QSerialPort port_;
     SerialConfig cfg_;
+    // Set while a "the device is gone" close is queued but still has to run.
+    // handleError() can fire several times for the same removal, and the port
+    // must be released exactly once.
+    bool disconnectQueued_ = false;
 };
