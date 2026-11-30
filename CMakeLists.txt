@@ -163,17 +163,20 @@ if(WIN32)
         ${CMAKE_CURRENT_BINARY_DIR}/app_version.rc
     )
 
-    # Request the GUI subsystem, but never a subsystem *version*: the loader
-    # rejects an image whose MajorSubsystemVersion is above the version it
-    # reports for itself, and a process without a compatibility manifest
-    # reports 6.x even on Windows 10 -- so "...WINDOWS,10.0" yields
-    # "0xC000007B / the application was unable to start correctly" on the very
-    # systems it is meant to describe. A minimum OS cannot be expressed here;
-    # the OS-version fields of the PE header are informational and are ignored
-    # by the loader, so the binaries simply stay loadable everywhere and Qt's
-    # own requirement (Windows 10) is enforced by the code that runs.
+    # Windows 10 as the minimum can only be declared where the linker *also*
+    # embeds a manifest that says so. MSVC's default manifest lists the
+    # Windows 10 supportedOS GUID, so the process reports 10.0 and the loader
+    # accepts a 10.0 subsystem version -- that is what makes the released MSVC
+    # build fail clearly on Windows 7/8.1 instead of with the misleading
+    # "icu.dll was not found" that falls out of Qt's own ICU import.
+    #
+    # GNU ld's default manifest carries no supportedOS entry, so the identical
+    # version makes the process report 6.x and the loader rejects the image
+    # outright -- "0xC000007B, the application was unable to start correctly"
+    # on Windows 10 itself, before a line of code runs. There the subsystem
+    # version has to stay at its default.
     if(MSVC)
-        target_link_options(UbiBotSerialAssistant PRIVATE /SUBSYSTEM:WINDOWS)
+        target_link_options(UbiBotSerialAssistant PRIVATE /SUBSYSTEM:WINDOWS,10.0)
     else()
         target_link_options(UbiBotSerialAssistant PRIVATE -Wl,--subsystem,windows)
     endif()
