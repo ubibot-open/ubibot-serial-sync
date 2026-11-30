@@ -38,12 +38,19 @@ const QVector<LanguageInfo> &LanguageManager::availableLanguages() {
 void LanguageManager::setLanguage(const QString &code) {
     qApp->removeTranslator(&translator_);
 
-    if (code != QStringLiteral("en")) {
-        translator_.load(QStringLiteral(":/i18n/ubibot_%1.qm").arg(code));
-        qApp->installTranslator(&translator_);
+    // "en" is the language every tr() call is written in, so it needs no
+    // catalog; anything else has to load one. Treat a failed load as "this
+    // build has no usable catalog for that language" and stay in English --
+    // silently installing a translator that loaded nothing would leave the
+    // picker showing 日本語 over an English UI.
+    QString applied = code;
+    if (code != QStringLiteral("en") &&
+        !translator_.load(QStringLiteral(":/i18n/ubibot_%1.qm").arg(code))) {
+        applied = QStringLiteral("en");
     }
+    if (applied != QStringLiteral("en")) qApp->installTranslator(&translator_);
 
-    current_ = code;
+    current_ = applied;
     emit languageChanged(current_);
 }
 

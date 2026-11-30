@@ -40,6 +40,12 @@ public:
     // should appear in the language picker.
     static const QVector<LanguageInfo> &availableLanguages();
 
+    // Switches the installed QTranslator to `code` (which must be one of
+    // availableLanguages()). Falls back to English -- and reports that --
+    // when the catalog for `code` is missing or can't be loaded, rather than
+    // leaving the picker showing a language the UI isn't actually in.
+    // language()/languageChanged() always carry the language that is really
+    // in effect.
     void setLanguage(const QString &code);
     QString language() const { return current_; }
 

@@ -123,7 +123,6 @@ private:
     // setContinuousLogging()'s comment. A no-op when it's already off.
     void failContinuous(const QString &message);
     static QString formatLine(const LogEntry &e, LogFileFormat format);
-    static QString dirTag(LogKind k);
 
     QVector<LogEntry> entries_;
     int capacity_ = 5000;

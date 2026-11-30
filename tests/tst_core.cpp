@@ -1,0 +1,164 @@
+// Copyright (C) 2026 UbiBot Co., Ltd.
+// SPDX-License-Identifier: LGPL-3.0-only
+
+// Unit tests for the three pure helpers behind the send/receive paths:
+// CRC-16/MODBUS framing, HEX <-> text conversion for the send box, and the
+// ANSI/control-byte stripping the data monitor renders through. None of them
+// touches a serial port or the GUI, so they need no application object.
+
+#include "core/ansi_text.h"
+#include "core/crc16.h"
+#include "core/hex_text.h"
+
+#include <QTest>
+
+class CoreTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void crc16MatchesReference();
+    void crc16BytesAreLowByteFirst();
+
+    void hexParseAcceptsCommonShapes();
+    void hexParseRejectsGarbage_data();
+    void hexParseRejectsGarbage();
+    void hexFormatIsSpaceSeparated();
+
+    void asciiDraftConversion();
+    void asciiDraftRoundTripsUtf8();
+
+    void ansiStripsColorAndControls_data();
+    void ansiStripsColorAndControls();
+};
+
+// CRC-16/MODBUS's published check value: crc("123456789") == 0x4B37, and the
+// empty input is the initial register (0xFFFF).
+void CoreTests::crc16MatchesReference() {
+    QCOMPARE(Crc16::modbus(QByteArrayLiteral("123456789")), quint16(0x4B37));
+    QCOMPARE(Crc16::modbus(QByteArray()), quint16(0xFFFF));
+}
+
+void CoreTests::crc16BytesAreLowByteFirst() {
+    // The wire order is what actually matters: MODBUS sends the low byte
+    // first, and a device that disagrees would reject every CRC-framed
+    // command this app sends.
+    const QByteArray crc = Crc16::modbusBytes(QByteArrayLiteral("123456789"));
+    QCOMPARE(crc.size(), 2);
+    QCOMPARE(quint8(crc.at(0)), quint8(0x37));
+    QCOMPARE(quint8(crc.at(1)), quint8(0x4B));
+
+    // ...and it is computed over the payload only, so appending it does not
+    // change what it covers.
+    QByteArray framed = QByteArrayLiteral("123456789");
+    framed += Crc16::modbusBytes(framed);
+    QCOMPARE(framed.size(), 11);
+}
+
+void CoreTests::hexParseAcceptsCommonShapes() {
+    QByteArray out;
+
+    QVERIFY(HexText::parse(QStringLiteral("7B 22 0D 0A"), &out));
+    QCOMPARE(out, QByteArray("\x7B\x22\x0D\x0A", 4));
+
+    QVERIFY(HexText::parse(QStringLiteral("7b"), &out));
+    QCOMPARE(out, QByteArray("\x7B", 1));
+
+    // A leading "0x" per token, and the separators people actually paste:
+    // comma, semicolon, colon and dash.
+    QVERIFY(HexText::parse(QStringLiteral("0x7B 0x22"), &out));
+    QCOMPARE(out, QByteArray("\x7B\x22", 2));
+    QVERIFY(HexText::parse(QStringLiteral("7B,22;0D:0A"), &out));
+    QCOMPARE(out, QByteArray("\x7B\x22\x0D\x0A", 4));
+    QVERIFY(HexText::parse(QStringLiteral("7B-22"), &out));
+    QCOMPARE(out, QByteArray("\x7B\x22", 2));
+
+    // Nothing to parse is not an error -- the caller decides whether empty
+    // output means "don't send".
+    QVERIFY(HexText::parse(QString(), &out));
+    QVERIFY(out.isEmpty());
+}
+
+void CoreTests::hexParseRejectsGarbage_data() {
+    QTest::addColumn<QString>("input");
+    // Strictness is the point: QByteArray::fromHex() silently drops anything
+    // that isn't a hex digit, which turned {"command":"ReadProduct"} into
+    // CA DE AD DC instead of reporting a typo.
+    QTest::newRow("odd digit count") << QStringLiteral("7B 2");
+    QTest::newRow("non-hex letter") << QStringLiteral("7B 2G");
+    QTest::newRow("json text") << QStringLiteral("{\"command\":\"ReadProduct\"}");
+    QTest::newRow("AT command") << QStringLiteral("AT+VER?");
+    QTest::newRow("lone 0x") << QStringLiteral("0x");
+    QTest::newRow("prefix mid-token") << QStringLiteral("0x7B0x22");
+}
+
+void CoreTests::hexParseRejectsGarbage() {
+    QFETCH(QString, input);
+    QByteArray out;
+    QVERIFY(!HexText::parse(input, &out));
+}
+
+void CoreTests::hexFormatIsSpaceSeparated() {
+    const QByteArray bytes("\x7B\x22\x0A", 3);
+    QCOMPARE(HexText::format(bytes), QStringLiteral("7B 22 0A"));
+    QVERIFY(HexText::format(QByteArray()).isEmpty());
+}
+
+void CoreTests::asciiDraftConversion() {
+    // ASCII -> HEX always shows the CRLF an ASCII-mode send would append...
+    QCOMPARE(HexText::fromAsciiDraft(QStringLiteral("hi")), QStringLiteral("68 69 0D 0A"));
+    // ...but never twice.
+    QCOMPARE(HexText::fromAsciiDraft(QStringLiteral("hi\r\n")), QStringLiteral("68 69 0D 0A"));
+
+    // and back again, dropping the terminator so the box round-trips.
+    QString text;
+    QCOMPARE(HexText::toAsciiDraft(QStringLiteral("68 69 0D 0A"), &text), HexText::ToAsciiResult::Ok);
+    QCOMPARE(text, QStringLiteral("hi"));
+
+    QCOMPARE(HexText::toAsciiDraft(QStringLiteral("zz"), &text), HexText::ToAsciiResult::InvalidHex);
+    // Bytes that have no text form must not be silently mangled into '?'.
+    QCOMPARE(HexText::toAsciiDraft(QStringLiteral("00 01 02"), &text), HexText::ToAsciiResult::NotText);
+}
+
+void CoreTests::asciiDraftRoundTripsUtf8() {
+    const QString original = QStringLiteral("温度 25℃");
+    const QString hex = HexText::fromAsciiDraft(original);
+    QVERIFY(hex.endsWith(QStringLiteral("0D 0A")));
+
+    QString back;
+    QCOMPARE(HexText::toAsciiDraft(hex, &back), HexText::ToAsciiResult::Ok);
+    QCOMPARE(back, original);
+}
+
+void CoreTests::ansiStripsColorAndControls_data() {
+    QTest::addColumn<QString>("input");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("sgr colour") << QStringLiteral("\x1b[32mok\x1b[0m") << QStringLiteral("ok");
+    QTest::newRow("tab to four spaces") << QStringLiteral("a\tb") << QStringLiteral("a    b");
+    QTest::newRow("bare CR dropped") << QStringLiteral("a\rb") << QStringLiteral("ab");
+    QTest::newRow("NUL dropped") << QStringLiteral("a\0b") << QStringLiteral("ab");
+    // '@' is a valid CSI final byte (insert-characters); scanning for a letter
+    // instead used to run past it and eat the text after it.
+    QTest::newRow("non-letter CSI final") << QStringLiteral("x\x1b[1@y") << QStringLiteral("xy");
+    // OSC (window title / boot banner), BEL- and ST-terminated alike.
+    QTest::newRow("OSC + BEL") << (QStringLiteral("\x1b]0;ubibot") + QLatin1Char('\a') + QStringLiteral("boot ok"))
+                               << QStringLiteral("boot ok");
+    QTest::newRow("OSC + ST") << (QStringLiteral("\x1b]0;ubibot") + QStringLiteral("\x1b\\") +
+                                     QStringLiteral("boot ok"))
+                              << QStringLiteral("boot ok");
+    // Other ESC sequences: intermediates then one final byte.
+    QTest::newRow("charset select") << QStringLiteral("\x1b(Btext") << QStringLiteral("text");
+    // An unterminated sequence at the end of the line drops the remnants
+    // rather than printing half an escape.
+    QTest::newRow("unterminated CSI") << QStringLiteral("abc\x1b[32") << QStringLiteral("abc");
+    QTest::newRow("plain text untouched") << QStringLiteral("AT+VER=1.2.3") << QStringLiteral("AT+VER=1.2.3");
+}
+
+void CoreTests::ansiStripsColorAndControls() {
+    QFETCH(QString, input);
+    QFETCH(QString, expected);
+    QCOMPARE(AnsiText::stripToPlain(input), expected);
+}
+
+QTEST_APPLESS_MAIN(CoreTests)
+#include "tst_core.moc"

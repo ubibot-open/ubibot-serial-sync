@@ -49,7 +49,7 @@ QVariantList SerialOptions::flowControlOptions() const {
 
 QVariantList SerialOptions::baudRateOptions() const {
     // Selection-only now (no more free-text entry -- see baudCombo's own
-    // comment in SerialSettingsPanel.qml), so this needs to actually cover
+    // comment in SerialSettingsPanel), so this needs to actually cover
     // what people use rather than just a handful of common picks: every
     // standard rate from 1200 up to 921600, ascending.
     QVariantList result;

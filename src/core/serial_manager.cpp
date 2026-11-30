@@ -44,19 +44,31 @@ QVector<SerialManager::PortInfo> SerialManager::availablePorts() {
     return result;
 }
 
-QList<qint32> SerialManager::standardBaudRates() {
-    return {9600, 19200, 57600, 115200, 230400};
-}
-
 bool SerialManager::open(const SerialConfig &cfg, QString *error) {
     close();
 
+    // Each setter can be refused (a value the platform/driver can't
+    // represent); QSerialPort then keeps whatever it had, so open() would
+    // happily succeed while the line is actually running at a different
+    // setting than the one the user picked. Check them before opening.
     port_.setPortName(cfg.portName);
-    port_.setBaudRate(cfg.baudRate);
-    port_.setDataBits(cfg.dataBits);
-    port_.setParity(cfg.parity);
-    port_.setStopBits(cfg.stopBits);
-    port_.setFlowControl(cfg.flowControl);
+    struct Setting {
+        const char *label;
+        bool applied;
+    };
+    const Setting settings[] = {
+        {"baud rate", port_.setBaudRate(cfg.baudRate)},
+        {"data bits", port_.setDataBits(cfg.dataBits)},
+        {"parity", port_.setParity(cfg.parity)},
+        {"stop bits", port_.setStopBits(cfg.stopBits)},
+        {"flow control", port_.setFlowControl(cfg.flowControl)},
+    };
+    for (const Setting &setting : settings) {
+        if (setting.applied) continue;
+        if (error) *error = tr("This port does not support the requested %1.").arg(QLatin1String(setting.label));
+        port_.clearError();
+        return false;
+    }
 
     if (!port_.open(QIODevice::ReadWrite)) {
         if (error) *error = port_.errorString();
@@ -145,5 +157,9 @@ void SerialManager::handleError(QSerialPort::SerialPortError err) {
         return;
     }
 
-    emit errorOccurred(port_.errorString());
+    // QSerialPort keeps the error latched until it is cleared, so every
+    // later read/write would look like it failed the same way.
+    const QString message = port_.errorString();
+    port_.clearError();
+    emit errorOccurred(message);
 }

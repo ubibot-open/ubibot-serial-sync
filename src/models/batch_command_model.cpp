@@ -26,14 +26,6 @@ QVariant BatchCommandModel::data(const QModelIndex &index, int role) const {
     return {};
 }
 
-QHash<int, QByteArray> BatchCommandModel::roleNames() const {
-    return {
-        {NameRole, "name"},
-        {StepCountRole, "stepCount"},
-        {IntervalMsRole, "intervalMs"},
-    };
-}
-
 QVector<BatchCommandStep> BatchCommandModel::stepsFromVariant(const QVariantList &steps) {
     QVector<BatchCommandStep> result;
     for (const QVariant &v : steps) {

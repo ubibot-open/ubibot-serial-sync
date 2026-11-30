@@ -127,6 +127,12 @@ jobs:
       - name: Build
         run: cmake --build build --config Release
 
+      # Pure-logic unit tests (CRC framing, HEX <-> text, ANSI stripping).
+      # They need no serial hardware, so a failure here means the build is
+      # broken -- don't package it.
+      - name: Run unit tests
+        run: ctest --test-dir build --build-config Release --output-on-failure
+
       - name: Assemble deploy folder
         shell: pwsh
         run: |
@@ -270,6 +276,9 @@ jobs:
       - name: Build
         run: cmake --build build
 
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+
       # macdeployqt is Qt's own official mac deployment tool (ships with
       # every Qt install, same idea as windeployqt) -- it bundles Qt's
       # frameworks/plugins into the .app produced by the MACOSX_BUNDLE flag
@@ -328,6 +337,9 @@ jobs:
 
       - name: Build
         run: cmake --build build
+
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
 
       # linuxdeployqt (https://github.com/probonopd/linuxdeployqt) needs a
       # standard AppDir layout to work from: the binary under usr/bin/, a

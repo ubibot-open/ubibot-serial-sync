@@ -30,7 +30,6 @@ public:
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
     // Adds text as the newest entry. A no-op if it's already the newest
     // entry (as opposed to merely present somewhere in the list) -- repeat

@@ -326,8 +326,9 @@ void MainView::retranslateUi() {
 void MainView::updateConnectionState() {
     const bool open = controller_->portOpen();
     if (open) {
-        QString port = controller_->selectedPortName();
-        if (port.isEmpty()) port = controller_->portStatusText().section(QLatin1Char(' '), 0, 0);
+        // The name off the live connection, not the picker's selection and
+        // certainly not something parsed back out of a translated label.
+        const QString port = controller_->currentPortName();
         statusPill_->setState(true, tr("Connected · %1").arg(port));
         statusText_->setState(true, controller_->portStatusText() + QStringLiteral("  ·  ") + controller_->portSummary());
     } else {

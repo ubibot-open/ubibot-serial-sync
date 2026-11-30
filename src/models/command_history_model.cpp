@@ -26,17 +26,6 @@ QVariant CommandHistoryModel::data(const QModelIndex &index, int role) const {
     return {};
 }
 
-QHash<int, QByteArray> CommandHistoryModel::roleNames() const {
-    // Exposed as "commandText" rather than "text" -- ItemDelegate already
-    // has a built-in "text" property (its button label), and a delegate
-    // redeclaring a role-backed "required property string text" over that
-    // would be a duplicate-property QML error.
-    return {
-        {TextRole, "commandText"},
-        {TimeRole, "timeText"},
-    };
-}
-
 void CommandHistoryModel::push(const QString &text) {
     if (text.isEmpty()) return;
     if (!entries_.isEmpty() && entries_.first().text == text) return;

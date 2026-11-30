@@ -49,7 +49,7 @@ CommandType readCommandType(const QJsonObject &cmdObj) {
 
 // See docs/device-json-protocol-schema.md#5 -- string values chosen to
 // match Qt's own enum names, restricted to the subset SerialOptions (the
-// QML-facing dropdown source) actually offers, so a value read here is
+// dropdown's model source) actually offers, so a value read here is
 // always resolvable back to a combo-box row.
 QSerialPort::Parity readParity(const QString &s) {
     if (s == QStringLiteral("Even")) return QSerialPort::EvenParity;

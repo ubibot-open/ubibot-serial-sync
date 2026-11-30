@@ -20,22 +20,9 @@ QVariant PortListModel::data(const QModelIndex &index, int role) const {
     case PortNameRole: return info.portName;
     case DescriptionRole: return info.description;
     case RecommendedRole: return info.hint == SerialManager::PortHint::Recommended;
-    case DisplayLabelRole:
-        return info.description.isEmpty() ? info.portName
-                                           : QStringLiteral("%1 (%2)").arg(info.portName, info.description);
     case ChipLabelRole: return info.chipLabel;
     }
     return {};
-}
-
-QHash<int, QByteArray> PortListModel::roleNames() const {
-    return {
-        {PortNameRole, "portName"},
-        {DescriptionRole, "description"},
-        {RecommendedRole, "recommended"},
-        {DisplayLabelRole, "displayLabel"},
-        {ChipLabelRole, "chipLabel"},
-    };
 }
 
 bool PortListModel::refresh() {

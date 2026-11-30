@@ -10,10 +10,9 @@
 #include <QObject>
 #include <QTimer>
 
-// QML-facing view over LogManager's scrollback. Still a QAbstractListModel
-// (one row per LogEntry, `time`/`dir`/`text` roles) for anything that wants
-// row-at-a-time access, but DataMonitorView itself no longer uses it that
-// way -- a ListView of one row per entry only ever lets the user select
+// View over LogManager's scrollback. Still a QAbstractListModel (one row per
+// LogEntry) for anything that wants row-at-a-time access, but DataMonitorView
+// does not use it that way -- a per-row list only ever lets the user select
 // text within a single row at a time, not drag a selection across lines
 // like a real terminal. Instead it renders the whole scrollback as ONE
 // continuous plain-text document (single TextEdit) built from
@@ -38,7 +37,6 @@ public:
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
     bool hexMode() const { return hexMode_; }
     void setHexMode(bool hex);

@@ -67,7 +67,7 @@ QList<DriverCheck::DriverInfo> DriverCheck::knownDrivers() {
         // Add future drivers (CP210x, FTDI, ...) as one more entry here --
         // each just needs its own installed-check function and per-platform
         // URL, same shape as the CH340 one above; nothing about
-        // AppController::availableDrivers() or DriverListDialog.qml needs
+        // AppController::availableDrivers() or DriverListDialog needs
         // to change to pick it up.
     };
 }

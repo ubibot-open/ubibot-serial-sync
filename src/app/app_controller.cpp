@@ -606,7 +606,10 @@ void AppController::handleIncomingData(const QByteArray &data) {
     if (rxLineBuffer_.size() >= kMaxBufferedLine) {
         flushRxLineBuffer();
     } else if (!rxLineBuffer_.isEmpty()) {
-        rxFlushTimer_->start(80);
+        // Only arm the timer if it isn't already running: restarting it on
+        // every chunk would push the flush out indefinitely for a device
+        // that keeps trickling bytes without ever sending a newline.
+        if (!rxFlushTimer_->isActive()) rxFlushTimer_->start(80);
     } else {
         rxFlushTimer_->stop();
     }
@@ -625,7 +628,7 @@ bool AppController::openPort(const QString &portName, int baudRate, int dataBits
     if (portName.isEmpty()) {
         // A missing CH340 driver is a common reason nothing shows up to
         // select in the first place -- surfaced proactively instead, via
-        // Main.qml's own driver-hint banner (see
+        // MainView's own driver-hint banner (see
         // AppController::ch340DriverInstalled and
         // docs/ch340-driver-hint.md) rather than folded into this
         // already-generic message.

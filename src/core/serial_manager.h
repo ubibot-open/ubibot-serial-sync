@@ -50,7 +50,6 @@ public:
     };
 
     static QVector<PortInfo> availablePorts();
-    static QList<qint32> standardBaudRates();
 
     explicit SerialManager(QObject *parent = nullptr);
     // Closes the port without emitting closed(): this object is a *member* of
