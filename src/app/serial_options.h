@@ -7,15 +7,15 @@
 #include <QObject>
 #include <QVariantList>
 
-// Stateless source of the option lists SerialSettingsPanel.qml populates its
+// Stateless source of the option lists SerialSettingsPanel populates its
 // dropdowns from. Keeping the QSerialPort enum values behind these
-// Q_INVOKABLE methods (rather than
-// hardcoding ints in QML) means the enum's actual integer values are an
-// implementation detail QML never needs to know.
+// Q_INVOKABLE methods (rather than hardcoding the ints in the panel) means
+// the enum's actual integer values are an implementation detail no caller
+// needs to know.
 //
-// Labels are translated (tr()), so QML must re-call these after
+// Labels are translated (tr()), so callers must re-call these after
 // AppController.currentLanguage changes to pick up the new text -- see
-// SerialSettingsPanel.qml's onCurrentLanguageChanged handler.
+// SerialSettingsPanel's rebuildOptionCombos() slot.
 class SerialOptions : public QObject {
     Q_OBJECT
 

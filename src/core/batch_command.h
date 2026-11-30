@@ -6,7 +6,7 @@
 #include <QString>
 #include <QVector>
 
-// One step of a user-authored "batch command" (CommandLibraryPanel.qml's
+// One step of a user-authored "batch command" (CommandLibraryPanel's
 // batch dialog) -- a literal command text plus its own ASCII/HEX
 // interpretation and CRC option. Deliberately per-step rather than reusing
 // AppController's global sendAsHex/crcEnabled toggles: a single batch
@@ -20,7 +20,7 @@ struct BatchCommandStep {
 };
 
 // A user-authored sequence of steps, sent one at a time at a fixed interval
-// once picked from CommandLibraryPanel.qml's "Batch commands" dialog. `id`
+// once picked from CommandLibraryPanel's "Batch commands" dialog. `id`
 // is a QUuid-derived stable key, same reasoning as CustomCommandTemplate's
 // own id (see settings_store.h). Persisted via SettingsStore::
 // batchCommands(); AppController snapshots one of these into its own

@@ -161,6 +161,20 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/Qt/6.11.0/gcc_64
 cmake --build build
 ```
 
+### Unit tests
+
+```bash
+ctest --test-dir build --output-on-failure            # single-config (macOS/Linux)
+ctest --test-dir build --build-config Release --output-on-failure   # multi-config (MSVC)
+```
+
+`tests/tst_core.cpp` covers the pure helpers behind sending and receiving --
+CRC-16/MODBUS framing (including byte order on the wire), strict HEX <-> text
+conversion, and the ANSI/control-byte stripping the data monitor renders
+through. They need no serial hardware and no GUI, so they run on any machine;
+the Release workflow runs them before packaging, so a regression stops a
+release rather than shipping.
+
 ## Releasing a new version
 
 There is exactly one place to edit: the `VERSION` in `CMakeLists.txt`'s
@@ -307,6 +321,8 @@ src/
 server/                  # mock device-library update server (Go, dev/demo only)
   main.go
   data/devices.json, meta.json
+tests/
+  tst_core.cpp           # QtTest unit tests for crc16/hex_text/ansi_text
 docs/screenshots/        # screenshots used by README.md
 .github/workflows/release.yml
 ```

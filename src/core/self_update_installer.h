@@ -9,7 +9,7 @@
 // release zip into a running, swapped-in installation. Pure static helpers
 // (no QObject/signals) since every step here is a short, synchronous local
 // operation -- SoftwareUpdateClient (network) and AppController
-// (orchestration + the QML-facing state machine) are what have the async/
+// (orchestration + the UI-facing state machine) are what have the async/
 // signal-based shape; this is just plumbing between them. See
 // docs/app-self-update.md for the full design and its known limitations.
 // Windows-only (tar.exe/robocopy/cmd.exe) -- callers must guard with

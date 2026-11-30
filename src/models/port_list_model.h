@@ -14,13 +14,12 @@ class PortListModel : public QAbstractListModel {
     Q_OBJECT
 
 public:
-    enum Roles { PortNameRole = Qt::UserRole + 1, DescriptionRole, RecommendedRole, DisplayLabelRole, ChipLabelRole };
+    enum Roles { PortNameRole = Qt::UserRole + 1, DescriptionRole, RecommendedRole, ChipLabelRole };
 
     explicit PortListModel(QObject *parent = nullptr);
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
     // Re-queries SerialManager::availablePorts() and, only if the result
     // actually differs from what's already loaded, resets the model to it.

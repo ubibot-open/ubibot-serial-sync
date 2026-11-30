@@ -20,5 +20,8 @@
 // entirely. A line with ANSI codes in it just has them stripped like any
 // other control-byte noise; nothing renders them anymore.
 namespace AnsiText {
+// Drops CSI (colour, cursor), OSC (window title / banner, terminated by BEL or
+// ST) and other ESC sequences, expands '\t' to four spaces, and removes the
+// remaining C0 control bytes. Bytes >= 0x20 are kept as-is.
 QString stripToPlain(const QString &raw);
 }

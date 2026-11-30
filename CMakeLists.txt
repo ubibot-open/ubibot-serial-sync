@@ -15,7 +15,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.7 REQUIRED COMPONENTS Widgets Svg SerialPort Network LinguistTools)
+find_package(Qt6 6.7 REQUIRED COMPONENTS Widgets Svg SerialPort Network LinguistTools Test)
 
 qt_standard_project_setup(REQUIRES 6.7)
 
@@ -116,8 +116,14 @@ target_link_libraries(UbiBotSerialAssistant PRIVATE
 # generated uic output.
 set_target_properties(UbiBotSerialAssistant PROPERTIES AUTOUIC OFF)
 
+# Warnings on for the first-party sources only -- third_party/qlight builds
+# with its own flags. Qt and QLight headers are angle includes; MSVC's
+# /external:W0 keeps them out of the report so only our own code shows up.
 if(MSVC)
-    target_compile_options(UbiBotSerialAssistant PRIVATE /utf-8)
+    target_compile_options(UbiBotSerialAssistant PRIVATE /utf-8 /W4 /permissive- /external:anglebrackets
+                           /external:W0)
+else()
+    target_compile_options(UbiBotSerialAssistant PRIVATE -Wall -Wextra)
 endif()
 
 target_sources(UbiBotSerialAssistant PRIVATE
@@ -179,3 +185,26 @@ install(TARGETS UbiBotSerialAssistant
     BUNDLE DESTINATION .
     RUNTIME DESTINATION bin
 )
+
+# --- core unit tests -------------------------------------------------------
+# The pure-logic helpers behind sending and receiving (CRC framing, HEX <-> text
+# conversion, ANSI stripping). No Qt Widgets, no serial hardware, so they run on
+# any build machine: ctest --test-dir build/Release
+enable_testing()
+add_executable(ubibot-core-tests
+    tests/tst_core.cpp
+    src/core/ansi_text.h
+    src/core/ansi_text.cpp
+    src/core/crc16.h
+    src/core/crc16.cpp
+    src/core/hex_text.h
+    src/core/hex_text.cpp
+)
+target_include_directories(ubibot-core-tests PRIVATE src)
+target_link_libraries(ubibot-core-tests PRIVATE Qt6::Core Qt6::Test)
+if(MSVC)
+    target_compile_options(ubibot-core-tests PRIVATE /utf-8 /W4 /permissive-)
+else()
+    target_compile_options(ubibot-core-tests PRIVATE -Wall -Wextra)
+endif()
+add_test(NAME ubibot-core COMMAND ubibot-core-tests)

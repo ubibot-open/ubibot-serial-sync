@@ -16,7 +16,7 @@ class SettingsStore;
 // feedback that a handful of commands per model didn't need organizing).
 // Default order is custom templates first, then the bundled devices.json
 // commands; the user can drag any row to reorder the whole list by hand
-// (CommandLibraryPanel.qml's delegate calls moveRow() below), which
+// (CommandLibraryPanel's delegate calls moveRow() below), which
 // persists via SettingsStore::commandOrder() and takes over from the
 // default from then on. An earlier revision auto-sorted by most-recent-use
 // instead -- removed per user feedback that it made the list feel
@@ -49,13 +49,12 @@ public:
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
     QString searchText() const { return search_; }
     void setSearchText(const QString &text);
 
     // Moves the row at `from` to `to` (drag-and-drop reorder -- see
-    // CommandLibraryPanel.qml's delegate) and persists the resulting
+    // CommandLibraryPanel's delegate) and persists the resulting
     // *complete* order via SettingsStore::setCommandOrder(). Uses
     // beginMoveRows()/endMoveRows() rather than a full model reset
     // specifically so the dragged delegate's own Item identity (and the
@@ -66,13 +65,13 @@ public:
     // "My templates" CRUD -- see SettingsStore::customTemplates(). Adding
     // ignores an empty (post-trim) name or content rather than storing a
     // useless row; update/remove ignore an out-of-range row or one that
-    // isn't actually a custom template (defensive -- CommandLibraryPanel.qml
+    // isn't actually a custom template (defensive -- CommandLibraryPanel
     // only ever offers edit/delete on rows with isCustom true).
     Q_INVOKABLE void addCustomTemplate(const QString &name, const QString &content);
     Q_INVOKABLE void updateCustomTemplate(int row, const QString &name, const QString &content);
     Q_INVOKABLE void removeCustomTemplate(int row);
 
-    // Not QML-invokable -- for AppController (same C++ binary) to reach the
+    // Not for the views -- for AppController (same C++ binary) to reach the
     // actual DeviceCommand behind a row when sending/resolving parameters.
     const DeviceCommand *commandAt(int row) const;
 

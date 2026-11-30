@@ -295,10 +295,12 @@ void BatchEditDialog::addStep(const QString &text, bool isHex, bool crc) {
             field->setText(HexText::fromAsciiDraft(field->text()));
             return;
         }
-        QString text;
-        switch (HexText::toAsciiDraft(field->text(), &text)) {
+        // Not `text`: that is this method's own step-text parameter, and
+        // reusing the name here made it easy to read the wrong one.
+        QString asciiText;
+        switch (HexText::toAsciiDraft(field->text(), &asciiText)) {
         case HexText::ToAsciiResult::Ok:
-            field->setText(text);
+            field->setText(asciiText);
             break;
         case HexText::ToAsciiResult::InvalidHex:
             QToolTip::showText(field->mapToGlobal(QPoint(0, field->height())),
@@ -324,7 +326,7 @@ QVariantList BatchEditDialog::collectSteps() const {
     QVariantList steps;
     for (int i = 0; i < stepsLayout_->count(); ++i) {
         QWidget *row = stepsLayout_->itemAt(i)->widget();
-        if (!row || row->property("removed").toBool()) continue;
+        if (!row) continue;
         const auto *field = row->findChild<QLight::LineEdit *>();
         const auto *hex = row->findChild<QLight::CheckBox *>(QStringLiteral("hex"));
         const auto *crc = row->findChild<QLight::CheckBox *>(QStringLiteral("crc"));

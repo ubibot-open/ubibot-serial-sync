@@ -18,21 +18,28 @@
 
 #include <QFont>
 #include <QObject>
-#include <QObject>
 #include <QVariantList>
 #include <QVariantMap>
 
-// Q_PROPERTY pointer types must be complete (not just forward-declared) --
-// Qt6's stricter QMetaType requires a fully-defined type behind LogModel*/
-// etc., so these are #included above rather than forward-declared.
+// The Q_PROPERTY pointer types need complete types -- Qt 6's QMetaType
+// rejects an incomplete one behind LogListModel*/CommandListModel* etc. --
+// which is why those model headers are #included above rather than
+// forward-declared. QTimer is only ever held as a pointer here, so a
+// forward declaration is enough.
 class QTimer;
 
-// The single C++ facade the QML UI talks to. Owns every backend piece
+// The single C++ facade the widget UI talks to. Owns every backend piece
 // (serial I/O, the log, the device command library, persisted settings) and
-// exposes them as QML-friendly properties/invokables/models. All actual
-// logic -- opening a port, resolving an AT command template, exporting a
-// log file, deciding on a default log directory -- lives here in C++; the
-// QML files only render state and forward user actions to it.
+// exposes them as properties/invokables/models. All actual logic -- opening
+// a port, resolving an AT command template, exporting a log file, deciding
+// on a default log directory -- lives here in C++; the widgets in ui/ only
+// render state and forward user actions to it.
+//
+// The Q_PROPERTY/Q_INVOKABLE surface dates from the QML front end this
+// project used to have and has no binder left -- the widgets call the plain
+// accessors directly. It is kept because it documents each property's
+// semantics and notifying signal in one place; trim it only together with
+// the accessors it describes.
 class AppController : public QObject {
     Q_OBJECT
 
@@ -58,7 +65,7 @@ class AppController : public QObject {
     // bundled resources/devices.json, loaded once at startup). Now that a
     // successful "download and apply" (see downloadLibraryUpdate() below)
     // can replace the library's contents in place while the app is running,
-    // they need libraryChanged() so QML rebinds instead of showing stale
+    // they need libraryChanged() so the UI rebinds instead of showing stale
     // model/command counts until a restart.
     Q_PROPERTY(QStringList modelIds READ modelIds NOTIFY libraryChanged)
     Q_PROPERTY(QString libraryVersion READ libraryVersion NOTIFY libraryChanged)
@@ -68,7 +75,7 @@ class AppController : public QObject {
     // Device-library remote update state (see core/device_library_update_client.h
     // and docs/device-library-update-protocol.md) -- all driven by
     // checkForLibraryUpdate()/downloadLibraryUpdate() below and read by the
-    // "Command library" section of SettingsAboutDialog.qml.
+    // "Command library" section of SettingsDialog.
     // "idle" | "checking" | "upToDate" | "updateAvailable" | "downloading" | "error"
     Q_PROPERTY(QString libraryUpdateState READ libraryUpdateState NOTIFY libraryUpdateStateChanged)
     // Human-readable status/error/changelog text for whatever
@@ -79,7 +86,7 @@ class AppController : public QObject {
     Q_PROPERTY(QString remoteLibraryVersion READ remoteLibraryVersion NOTIFY libraryUpdateStateChanged)
     // True only when a check found a newer version AND the app itself
     // satisfies that version's minAppVersion -- gates the "Download and
-    // apply" button in SettingsAboutDialog.qml.
+    // apply" button in SettingsDialog.
     Q_PROPERTY(bool libraryUpdateAvailable READ libraryUpdateAvailable NOTIFY libraryUpdateStateChanged)
 
     // App-itself (self-)update state -- see core/software_update_client.h,
@@ -107,21 +114,21 @@ class AppController : public QObject {
     Q_PROPERTY(QString currentLanguage READ currentLanguage WRITE setCurrentLanguage NOTIFY currentLanguageChanged)
 
     // Data monitor (right-hand log pane) font, configurable from
-    // SettingsAboutDialog.qml and persisted via SettingsStore.
+    // SettingsDialog and persisted via SettingsStore.
     Q_PROPERTY(QString logFontFamily READ logFontFamily WRITE setLogFontFamily NOTIFY logFontChanged)
     Q_PROPERTY(int logFontSize READ logFontSize WRITE setLogFontSize NOTIFY logFontChanged)
 
     // App-wide UI font -- everything *except* the data monitor pane above.
-    // Configurable from SettingsAboutDialog.qml's "System font" section;
-    // Theme.qml exposes it as baseFontFamily/baseFontSize for QML to bind
-    // against, and the setters below also re-apply it as the actual process
+    // Configurable from SettingsDialog's "System font" section;
+    // the widgets inherit it through QApplication::font(), and the setters
+    // below also re-apply it as the actual process
     // default via QGuiApplication::setFont() (see buildApplicationFont()).
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontChanged)
     Q_PROPERTY(int systemFontSize READ systemFontSize WRITE setSystemFontSize NOTIFY systemFontChanged)
 
-    // "light" or "dark" -- Theme.qml (the app-wide color palette singleton)
-    // reads this to decide which set of colors every Theme.* property
-    // resolves to.
+    // "light" or "dark" -- ui::applyTheme() (see ui_common.h) switches
+    // QLight::ThemeManager to it, which is where every widget's colours and
+    // palette come from.
     Q_PROPERTY(QString themeMode READ themeMode WRITE setThemeMode NOTIFY themeModeChanged)
 
     // Which serial port is currently picked, shared between the port combo
@@ -137,11 +144,11 @@ class AppController : public QObject {
     // download link (see DriverCheck::downloadUrl() for why this one is
     // baked into the binary rather than read from .env like the other
     // configurable URLs elsewhere in this class) -- empty on any platform
-    // besides Windows/macOS, which DriverHintDialog.qml treats as "no link
+    // besides Windows/macOS, which DriverHintDialog treats as "no link
     // to offer" rather than a broken button.
     Q_PROPERTY(bool ch340DriverInstalled READ ch340DriverInstalled CONSTANT)
     Q_PROPERTY(QString ch340DriverUrl READ ch340DriverUrl CONSTANT)
-    // Whether the user has dismissed Main.qml's own driver-hint banner
+    // Whether the user has dismissed MainView's own driver-hint banner
     // (its "✕" button) -- persisted via SettingsStore, so a dismissal
     // survives a restart instead of the banner just coming right back.
     // Read/write (not CONSTANT, unlike the two above) since this can
@@ -162,7 +169,7 @@ class AppController : public QObject {
     Q_PROPERTY(bool repeatSendEnabled READ repeatSendEnabled WRITE setRepeatSendEnabled NOTIFY repeatSendChanged)
     Q_PROPERTY(int repeatIntervalMs READ repeatIntervalMs WRITE setRepeatIntervalMs NOTIFY repeatSendChanged)
 
-    // "Batch commands" (CommandLibraryPanel.qml's own batch dialog) --
+    // "Batch commands" (CommandLibraryPanel's own batch dialog) --
     // batchRunning/runningBatchRow/batchProgressText describe whatever
     // batch is currently mid-send (runningBatchRow is the row index into
     // batchCommandModel, -1 when nothing is running) so the dialog can
@@ -216,40 +223,44 @@ public:
     // platform/user pick; see main.cpp's original comment for why. Shared
     // between main.cpp's startup call and setSystemFontFamily/
     // setSystemFontSize above so the font is always built the same way
-    // whether it's applied before or after the QML engine starts.
+    // whether it's applied before or after the widgets exist.
     static QFont buildApplicationFont(const QString &family, int pixelSize);
     QString themeMode() const;
     void setThemeMode(const QString &mode);
     // Installed font families, for the data-monitor/system font pickers in
-    // SettingsAboutDialog.qml.
+    // SettingsDialog.
     Q_INVOKABLE QStringList availableFontFamilies() const;
-    // "Restore defaults" on SettingsAboutDialog.qml -- resets every setting
+    // "Restore defaults" on SettingsDialog -- resets every setting
     // exposed on that dialog (language, data monitor font) back to its
     // built-in default.
     Q_INVOKABLE void restoreDefaultSettings();
 
     QString selectedPortName() const { return selectedPortName_; }
     void setSelectedPortName(const QString &name);
+    // The port an open connection is actually on (empty when closed).
+    // Distinct from selectedPortName(), which is what the picker shows and
+    // can legitimately differ once the user's port is unplugged mid-session.
+    QString currentPortName() const { return serial_.currentConfig().portName; }
 
     // Re-queries the port list (via portListModel_->refresh(), which itself
     // no-ops when nothing actually changed) and, only when it did change,
     // reconciles the current selection against it -- see
     // reconcileSelectedPort() below. Also what portRefreshTimer_ calls every
-    // few seconds; SerialSettingsPanel.qml's manual refresh button calls
+    // few seconds; SerialSettingsPanel's manual refresh button calls
     // this too (rather than portListModel->refresh() directly) so a
     // manual click gets the same reconciliation an automatic poll would.
     Q_INVOKABLE void refreshPorts();
 
     bool ch340DriverInstalled() const;
     QString ch340DriverUrl() const;
-    // Main.qml's driver-hint banner "✕" / DriverHintDialog.qml's own
+    // MainView's driver-hint banner "✕" / DriverHintDialog's own
     // "Don't show this again" checkbox both write this.
     bool ch340DriverHintDismissed() const;
     void setCh340DriverHintDismissed(bool dismissed);
-    // DriverListDialog.qml's row model -- {name, description, url,
+    // DriverListDialog's row model -- {name, description, url,
     // installed} maps, one per DriverCheck::DriverInfo (see
-    // core/driver_check.h). Opened from Main.qml's Help menu ("Driver
-    // downloads") and from DriverHintDialog.qml's own "Download driver"
+    // core/driver_check.h). Opened from MainView's Help menu ("Driver
+    // downloads") and from DriverHintDialog's own "Download driver"
     // button -- re-fetched by the dialog each time it opens (not cached
     // here) rather than exposed as a Q_PROPERTY, since there's no single
     // moment installed-state would need to invalidate a cached copy.
@@ -279,7 +290,7 @@ public:
     CommandHistoryModel *commandHistoryModel() const { return commandHistoryModel_; }
 
     // {code, nativeName} for every shipped language -- backs the dropdown in
-    // SettingsAboutDialog.qml.
+    // SettingsDialog.
     Q_INVOKABLE QVariantList availableLanguages() const;
 
     // dataBits/parity/stopBits/flowControl are the int values SerialOptions'
@@ -299,8 +310,8 @@ public:
     // is even open. Every row click stages the command's literal text into
     // the manual-send box (draftText) for the user to review/edit and send
     // themselves from there; nothing here ever writes to the serial port.
-    // Params-bearing commands go through the params panel first (QML reads
-    // hasParams from commandModel and opens it, which then calls
+    // Params-bearing commands go through the params panel first (the library
+    // panel reads hasParams from commandModel and opens it, which then calls
     // loadCommandWithParamsIntoDraft() below once the user fills in
     // values); everything else calls this directly.
     Q_INVOKABLE void loadCommandIntoDraft(int row);
@@ -310,7 +321,7 @@ public:
     Q_INVOKABLE void loadCommandWithParamsIntoDraft(int row, const QVariantMap &values);
 
     // "My templates" -- user-authored quick-send text, unrelated to any
-    // device model, edited/deleted from CommandLibraryPanel.qml's own
+    // device model, edited/deleted from CommandLibraryPanel's own
     // "+ New template" button/row context menu rather than shipped in
     // devices.json. See CommandListModel::addCustomTemplate() and friends
     // for the actual storage; these three just forward to commandModel_.
@@ -318,13 +329,13 @@ public:
     Q_INVOKABLE void updateCustomTemplate(int row, const QString &name, const QString &content);
     Q_INVOKABLE void removeCustomTemplate(int row);
 
-    // Drag-to-reorder the command list (CommandLibraryPanel.qml's delegate)
+    // Drag-to-reorder the command list (CommandLibraryPanel's delegate)
     // -- forwards to CommandListModel::moveRow(), which persists the result.
     Q_INVOKABLE void moveCommandRow(int from, int to);
 
     // "Batch commands" -- a user-authored sequence of {text, isHex, crc}
     // steps sent one at a time at a fixed interval, picked from
-    // CommandLibraryPanel.qml's own batch dialog. add/update/remove/
+    // CommandLibraryPanel's own batch dialog. add/update/remove/
     // stepsForRow forward straight to batchCommandModel_ (same reasoning as
     // addCustomTemplate and friends above); start/stop own the actual send
     // engine (batchTimer_) since that needs serial_/logManager_ access the
@@ -343,9 +354,9 @@ public:
 
     // {present, baudRate, dataBits, parity, stopBits, flowControl} for the
     // given model id -- the last four are the raw QSerialPort enum ints, so
-    // QML can feed them straight to a SerialOptions combo's indexOfValue().
+    // they can be fed straight to a SerialOptions combo's indexOfValue().
     // present is false (and the rest absent) when the model has no "serial"
-    // block in devices.json. Backs SerialSettingsPanel.qml's "selecting a
+    // block in devices.json. Backs SerialSettingsPanel's "selecting a
     // model overwrites the serial fields" behavior.
     Q_INVOKABLE QVariantMap serialDefaultsForModel(const QString &modelId) const;
 

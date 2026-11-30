@@ -44,21 +44,12 @@ QVariant CommandListModel::data(const QModelIndex &index, int role) const {
     // substitutes into cmdTemplate (empty for JSON commands, which stage
     // their raw wirePayload() -- placeholders and all -- into the
     // manual-send box instead). Gating on isJsonProtocol here is what keeps
-    // CommandLibraryPanel.qml's row click routing correct for a JSON
+    // CommandLibraryPanel's row click routing correct for a JSON
     // command that happens to carry a non-empty params array.
     case HasParamsRole: return !cmd.isJsonProtocol && cmd.hasParams();
     case IsCustomRole: return cmd.isCustom;
     }
     return {};
-}
-
-QHash<int, QByteArray> CommandListModel::roleNames() const {
-    return {
-        {NameRole, "name"},
-        {CmdRole, "cmd"},
-        {HasParamsRole, "hasParams"},
-        {IsCustomRole, "isCustom"},
-    };
 }
 
 void CommandListModel::setSearchText(const QString &text) {

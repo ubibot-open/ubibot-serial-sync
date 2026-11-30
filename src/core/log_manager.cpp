@@ -8,16 +8,6 @@
 
 LogManager::LogManager(QObject *parent) : QObject(parent) {}
 
-QString LogManager::dirTag(LogKind k) {
-    switch (k) {
-    case LogKind::Tx: return QStringLiteral("TX");
-    case LogKind::Rx: return QStringLiteral("RX");
-    case LogKind::Sys: return QStringLiteral("SYS");
-    case LogKind::Err: return QStringLiteral("ERR");
-    }
-    return QStringLiteral("?");
-}
-
 void LogManager::append(LogKind kind, const QByteArray &data) { appendBatch(kind, {data}); }
 
 void LogManager::appendBatch(LogKind kind, const QList<QByteArray> &lines) {
@@ -108,12 +98,19 @@ void LogManager::clear() {
 
 QString LogManager::formatLine(const LogEntry &e, LogFileFormat format) {
     const QString ts = e.time.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss.zzz"));
-    const QString dir = dirTag(e.kind);
+    const QString dir = logKindTag(e.kind);
     switch (format) {
     case LogFileFormat::PlainText:
         return QStringLiteral("[%1] %2  %3").arg(ts, dir, e.asciiText());
     case LogFileFormat::Csv: {
         QString text = e.asciiText();
+        // Excel/LibreOffice evaluate a cell that starts with one of these as
+        // a formula when the log is opened in a spreadsheet, so a device
+        // that happens to send "=..." would turn into a live formula. The
+        // leading apostrophe keeps the cell literal while the text stays
+        // readable.
+        if (!text.isEmpty() && QStringLiteral("=+-@\t\r").contains(text.at(0)))
+            text.prepend(QLatin1Char('\''));
         text.replace(QLatin1Char('"'), QStringLiteral("\"\""));
         return QStringLiteral("\"%1\",\"%2\",\"%3\"").arg(ts, dir, text);
     }

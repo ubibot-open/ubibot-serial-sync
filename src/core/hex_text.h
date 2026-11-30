@@ -11,11 +11,13 @@
 // share these rules).
 namespace HexText {
 
-// Pairs of hex digits, optionally separated by whitespace, ',', ';', ':'
-// or '-', each pair optionally prefixed with 0x. Anything else (or an odd
-// number of digits in a token) makes this return false and leaves *out
-// untouched -- unlike QByteArray::fromHex(), which silently skips invalid
-// characters (that turned {"command":"ReadProduct"} into CA DE AD DC).
+// Pairs of hex digits, optionally separated by whitespace, ',', ';', ':' or
+// '-', with one leading "0x" allowed per token ("0x7B 0x22" is fine;
+// "0x7B0x22" is not -- it is a single token with a prefix in the middle).
+// Anything else (or an odd number of digits in a token) makes this return
+// false and leaves *out untouched -- unlike QByteArray::fromHex(), which
+// silently skips invalid characters (that turned {"command":"ReadProduct"}
+// into CA DE AD DC).
 bool parse(const QString &text, QByteArray *out);
 
 // "7B 22 0D 0A" (upper case, space separated).

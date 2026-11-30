@@ -67,7 +67,7 @@ struct DeviceCommand {
     // {id, name, content} into one of these with cmdTemplate = content and
     // everything protocol/param-related left at its default) rather than
     // one read from the bundled devices.json. Drives the "edit"/"delete"
-    // affordances in CommandLibraryPanel.qml's row delegate in place of the
+    // affordances in CommandLibraryPanel's row delegate in place of the
     // favorite star -- custom templates aren't favoritable, just a flat,
     // searchable list of the user's own quick-send text.
     bool isCustom = false;

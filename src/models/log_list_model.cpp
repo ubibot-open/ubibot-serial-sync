@@ -3,18 +3,6 @@
 
 #include "models/log_list_model.h"
 
-namespace {
-QString dirTag(LogKind k) {
-    switch (k) {
-    case LogKind::Tx: return QStringLiteral("TX");
-    case LogKind::Rx: return QStringLiteral("RX");
-    case LogKind::Sys: return QStringLiteral("SYS");
-    case LogKind::Err: return QStringLiteral("ERR");
-    }
-    return QString();
-}
-}  // namespace
-
 LogListModel::LogListModel(LogManager *manager, QObject *parent)
     : QAbstractListModel(parent), manager_(manager) {
     // See the header comment on bulkFlushTimer_/pendingDocumentRebuild_ -- a
@@ -109,18 +97,10 @@ QVariant LogListModel::data(const QModelIndex &index, int role) const {
     const LogEntry &e = manager_->entries().at(index.row());
     switch (role) {
     case TimeRole: return showTimestamp_ ? e.time.toString(QStringLiteral("HH:mm:ss")) : QString();
-    case DirRole: return dirTag(e.kind);
+    case DirRole: return logKindTag(e.kind);
     case TextRole: return (hexMode_ && e.kind == LogKind::Rx) ? e.hexText() : e.asciiText();
     }
     return {};
-}
-
-QHash<int, QByteArray> LogListModel::roleNames() const {
-    return {
-        {TimeRole, "time"},
-        {DirRole, "dir"},
-        {TextRole, "text"},
-    };
 }
 
 void LogListModel::setHexMode(bool hex) {
@@ -158,7 +138,7 @@ QString LogListModel::linePlainText(const LogEntry &e) const {
         prefix += e.time.toString(QStringLiteral("HH:mm:ss"));
         prefix += QStringLiteral("  ");
     }
-    prefix += dirTag(e.kind).leftJustified(3);
+    prefix += logKindTag(e.kind).leftJustified(3);
     prefix += QStringLiteral("  ");
 
     const QString raw = (hexMode_ && e.kind == LogKind::Rx) ? e.hexText() : e.asciiText();

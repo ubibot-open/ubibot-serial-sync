@@ -98,7 +98,7 @@ public:
     QVector<CustomCommandTemplate> customTemplates() const;
     void setCustomTemplates(const QVector<CustomCommandTemplate> &templates);
 
-    // The user's saved "Batch commands" (CommandLibraryPanel.qml's own
+    // The user's saved "Batch commands" (CommandLibraryPanel's own
     // batch dialog) -- each a {name, intervalMs, steps} sequence, in display
     // order. Same one-JSON-blob-under-one-key storage as customTemplates()
     // above, for the same reasoning (small, user-curated list). See
@@ -108,7 +108,7 @@ public:
     void setBatchCommands(const QVector<BatchCommand> &commands);
 
     // Data monitor (right-hand log pane) font. Size defaults to 13px
-    // (originally the hardcoded value DataMonitorView.qml used before this
+    // (originally the hardcoded value DataMonitorView used before this
     // was configurable, 12px, then bumped a notch per user feedback,
     // matching systemFontSize's own default below). Family defaults to
     // "Consolas" -- a monospace face, deliberately chosen for a
@@ -122,12 +122,12 @@ public:
 
     // App-wide UI font -- everything *except* the data monitor pane above,
     // which keeps its own logFontFamily/logFontSize. Configurable from
-    // SettingsAboutDialog.qml's "System font" section. This one defaults to
+    // SettingsDialog's "System font" section. This one defaults to
     // the platform's own default family (captured once -- see the .cpp) so
     // a fresh install matches whatever the OS already looked like -- except
     // on Windows, where (like logFontFamily above) it's Microsoft YaHei UI.
     // The default size is one notch above the ~12px body text this app's
-    // own QML used everywhere before this setting existed, per user
+    // own UI used everywhere before this setting existed, per user
     // feedback that the stock UI read too small.
     QString systemFontFamily() const;
     void setSystemFontFamily(const QString &family);
@@ -179,7 +179,7 @@ public:
     QDateTime lastAppUpdateCheckAt() const;
     void setLastAppUpdateCheckAt(const QDateTime &when);
 
-    // Whether the user has dismissed Main.qml's driver-hint banner (see
+    // Whether the user has dismissed MainView's driver-hint banner (see
     // core/driver_check.h and docs/ch340-driver-hint.md) -- persisted so a
     // dismissal survives a restart instead of the banner just coming right
     // back the next time the app launches with the driver still missing.

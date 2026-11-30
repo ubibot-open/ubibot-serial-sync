@@ -11,7 +11,7 @@
 
 class SettingsStore;
 
-// Flat list of the user's saved "Batch commands" (CommandLibraryPanel.qml's
+// Flat list of the user's saved "Batch commands" (CommandLibraryPanel's
 // own batch dialog) -- CRUD only, no search/reorder (a handful of entries
 // at most; mirrors CommandListModel's own "My templates" CRUD for the same
 // reasoning). AppController owns the actual send engine (its own QTimer,
@@ -32,7 +32,6 @@ public:
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
     // CRUD for the batch dialog's add/edit/delete. `steps` is a QVariantList
     // of {text, isHex, crc} maps straight off the edit dialog's ListModel
@@ -51,8 +50,8 @@ public:
     // addBatchCommand/updateBatchCommand take.
     Q_INVOKABLE QVariantList stepsForRow(int row) const;
 
-    // Not QML-invokable -- AppController reads the whole struct (including
-    // per-step isHex/crcEnabled, which QML never needs directly) to actually
+    // Not exposed to the views -- AppController reads the whole struct
+    // (including per-step isHex/crcEnabled) to actually
     // run a batch.
     const BatchCommand *commandAt(int row) const;
 

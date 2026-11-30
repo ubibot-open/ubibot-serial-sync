@@ -5,11 +5,27 @@
 
 #include <QByteArray>
 #include <QDateTime>
+#include <QString>
 
 // Direction/kind of a single line in the data monitor. Tx/Rx are actual wire
 // traffic; Sys is an informational line the app itself injects (port
 // opened/closed, ...); Err flags a local problem (e.g. "port not open").
 enum class LogKind { Tx, Rx, Sys, Err };
+
+// "TX"/"RX"/"SYS"/"ERR" -- the direction tag every log line is rendered
+// with, in the file and in the data monitor alike. Lives here rather than as
+// a private helper in each of LogManager and LogListModel so the two can't
+// drift: DataMonitorView's own prefix regex depends on the exact column
+// layout this produces (see data_monitor_view.cpp).
+inline QString logKindTag(LogKind k) {
+    switch (k) {
+    case LogKind::Tx: return QStringLiteral("TX");
+    case LogKind::Rx: return QStringLiteral("RX");
+    case LogKind::Sys: return QStringLiteral("SYS");
+    case LogKind::Err: return QStringLiteral("ERR");
+    }
+    return QStringLiteral("?");
+}
 
 struct LogEntry {
     QDateTime time;
