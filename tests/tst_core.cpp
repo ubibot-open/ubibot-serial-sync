@@ -1,14 +1,16 @@
 // Copyright (C) 2026 UbiBot Co., Ltd.
 // SPDX-License-Identifier: LGPL-3.0-only
 
-// Unit tests for the three pure helpers behind the send/receive paths:
-// CRC-16/MODBUS framing, HEX <-> text conversion for the send box, and the
-// ANSI/control-byte stripping the data monitor renders through. None of them
-// touches a serial port or the GUI, so they need no application object.
+// Unit tests for the pure helpers behind the send/receive paths: CRC-16/MODBUS
+// framing, HEX <-> text conversion for the send box, the ANSI/control-byte
+// stripping the data monitor renders through, and the line reassembly that
+// turns arbitrary serial chunks back into log lines. None of them touches a
+// serial port or the GUI, so they need no application object.
 
 #include "core/ansi_text.h"
 #include "core/crc16.h"
 #include "core/hex_text.h"
+#include "core/rx_line_buffer.h"
 
 #include <QTest>
 
@@ -29,6 +31,13 @@ private slots:
 
     void ansiStripsColorAndControls_data();
     void ansiStripsColorAndControls();
+
+    void rxBufferAssemblesLineAcrossSlowChunks();
+    void rxBufferSplitsSeveralLinesInOneChunk();
+    void rxBufferKeepsTailUntilTaken();
+    void rxBufferForcesTailAfterMaxAge();
+    void rxBufferCapsNewlineLessStream();
+    void rxBufferQuietSpellDetectsIdleStream();
 };
 
 // CRC-16/MODBUS's published check value: crc("123456789") == 0x4B37, and the
@@ -158,6 +167,90 @@ void CoreTests::ansiStripsColorAndControls() {
     QFETCH(QString, input);
     QFETCH(QString, expected);
     QCOMPARE(AnsiText::stripToPlain(input), expected);
+}
+
+// The chunks below are the shape a 100-byte response arrives in at 9600 baud
+// (~104 ms of wire time, delivered as several reads). Emitting one log entry
+// per chunk -- or flushing the tail on a timer armed once and never restarted
+// -- cut such a line in half; this is the regression that covers it.
+void CoreTests::rxBufferAssemblesLineAcrossSlowChunks() {
+    RxLineBuffer buffer;
+    QVERIFY(buffer.feed(QByteArrayLiteral("{\"code\":2"), 0).isEmpty());
+    QVERIFY(buffer.feed(QByteArrayLiteral("00,\"msg\":\"ok"), 40).isEmpty());
+    QVERIFY(buffer.size() > 0);
+
+    const QList<QByteArray> lines = buffer.feed(QByteArrayLiteral("\"}\r\n"), 90);
+    QCOMPARE(lines.size(), 1);
+    QCOMPARE(lines.at(0), QByteArrayLiteral("{\"code\":200,\"msg\":\"ok\"}"));
+    QVERIFY(buffer.isEmpty());
+}
+
+void CoreTests::rxBufferSplitsSeveralLinesInOneChunk() {
+    RxLineBuffer buffer;
+    const QList<QByteArray> lines = buffer.feed(QByteArrayLiteral("one\r\ntwo\n"), 0);
+    QCOMPARE(lines.size(), 2);
+    QCOMPARE(lines.at(0), QByteArrayLiteral("one"));
+    QCOMPARE(lines.at(1), QByteArrayLiteral("two"));
+    QVERIFY(buffer.isEmpty());
+}
+
+void CoreTests::rxBufferKeepsTailUntilTaken() {
+    RxLineBuffer buffer;
+    QVERIFY(buffer.feed(QByteArrayLiteral("no newline"), 0).isEmpty());
+    QCOMPARE(buffer.size(), 10);
+    // This is what the quiet-spell timer does in AppController when the
+    // stream stays idle: a bare prompt still shows up.
+    QCOMPARE(buffer.takeRemainder(), QByteArrayLiteral("no newline"));
+    QVERIFY(buffer.isEmpty());
+
+    // A trailing '\r' is dropped on the way out, same as in a CRLF line.
+    QVERIFY(buffer.feed(QByteArrayLiteral("prompt> \r"), 0).isEmpty());
+    QCOMPARE(buffer.takeRemainder(), QByteArrayLiteral("prompt> "));
+}
+
+void CoreTests::rxBufferForcesTailAfterMaxAge() {
+    RxLineBuffer buffer;
+    // A device that never goes quiet and never sends '\n' must not sit
+    // invisible until the 8 KB cap.
+    QVERIFY(buffer.feed(QByteArrayLiteral("aa"), 0).isEmpty());
+    QVERIFY(buffer.feed(QByteArrayLiteral("bb"), RxLineBuffer::kMaxPartialMs - 1).isEmpty());
+
+    const QList<QByteArray> lines = buffer.feed(QByteArrayLiteral("cc"), RxLineBuffer::kMaxPartialMs);
+    QCOMPARE(lines.size(), 1);
+    QCOMPARE(lines.at(0), QByteArrayLiteral("aabbcc"));
+    QVERIFY(buffer.isEmpty());
+
+    // The age is measured from a new tail's first chunk, not from the flush.
+    QVERIFY(buffer.feed(QByteArrayLiteral("dd"), RxLineBuffer::kMaxPartialMs).isEmpty());
+    QCOMPARE(buffer.takeRemainder(), QByteArrayLiteral("dd"));
+}
+
+void CoreTests::rxBufferCapsNewlineLessStream() {
+    RxLineBuffer buffer;
+    const int size = RxLineBuffer::kMaxBufferedLine + 10;
+    const QList<QByteArray> lines = buffer.feed(QByteArray(size, 'x'), 0);
+    QCOMPARE(lines.size(), 1);
+    QCOMPARE(lines.at(0).size(), size);
+    QVERIFY(buffer.isEmpty());
+}
+
+void CoreTests::rxBufferQuietSpellDetectsIdleStream() {
+    RxLineBuffer buffer;
+    QVERIFY(!buffer.quietElapsed(0));  // nothing buffered yet
+
+    buffer.feed(QByteArrayLiteral("ab"), 100);
+    QVERIFY(!buffer.quietElapsed(100 + RxLineBuffer::kQuietMs - 1));
+    QVERIFY(buffer.quietElapsed(100 + RxLineBuffer::kQuietMs));
+
+    // A chunk inside the spell restarts it: this is what keeps a line that is
+    // still arriving in one piece.
+    buffer.feed(QByteArrayLiteral("cd"), 150);
+    QVERIFY(!buffer.quietElapsed(100 + RxLineBuffer::kQuietMs));
+    QVERIFY(buffer.quietElapsed(150 + RxLineBuffer::kQuietMs));
+
+    // ...but a readyRead that carried nothing is not activity.
+    buffer.feed(QByteArray(), 220);
+    QVERIFY(buffer.quietElapsed(150 + RxLineBuffer::kQuietMs));
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

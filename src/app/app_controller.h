@@ -7,6 +7,7 @@
 #include "core/device_library.h"
 #include "core/device_library_update_client.h"
 #include "core/log_manager.h"
+#include "core/rx_line_buffer.h"
 #include "core/serial_manager.h"
 #include "core/settings_store.h"
 #include "core/software_update_client.h"
@@ -17,6 +18,7 @@
 #include "models/port_list_model.h"
 
 #include <QFont>
+#include <QElapsedTimer>
 #include <QObject>
 #include <QVariantList>
 #include <QVariantMap>
@@ -517,19 +519,24 @@ private:
     // readyRead signals (each becoming its own log entry if appended
     // as-is), which is what fragmented one line of device output across
     // several rows, each with its own timestamp, in the data monitor.
-    // Buffering here and only appending on a line boundary is what a real
-    // terminal does. Two escape hatches keep this from ever *hiding* data
-    // a plain per-chunk append wouldn't have: rxFlushTimer_ flushes
-    // whatever's buffered after a short quiet spell (so a bare prompt with
-    // no trailing '\n', e.g. an interactive shell waiting on input, still
-    // shows up promptly instead of sitting invisible until more bytes
-    // arrive) and handleIncomingData() flushes outright once the buffer
-    // grows past kMaxBufferedLine (so a binary/non-line-oriented stream
-    // with no '\n' at all can't buffer forever). flushRxLineBuffer() also
-    // runs on port close, so a stray final partial line isn't dropped.
+    // RxLineBuffer does the reassembly (see its own header for the rules)
+    // and rxFlushTimer_ enforces its quiet-spell half: restarted on every
+    // chunk, so it only fires once the stream has gone idle -- that ends a
+    // line with no trailing '\n' (a bare prompt, say) without splitting one
+    // that is merely arriving slowly. flushRxLineBuffer() also runs on port
+    // close, so a stray final partial line isn't dropped.
     void handleIncomingData(const QByteArray &data);
+    // Timer callback: hands over the buffered tail only once the stream has
+    // really been quiet for kQuietMs (a chunk that arrived after the timer was
+    // armed re-arms it instead), then flushRxLineBuffer() does the append.
+    void onRxFlushTimer();
+    // Unconditional: the port-close path calls this so a stray final partial
+    // line is never dropped.
     void flushRxLineBuffer();
-    QByteArray rxLineBuffer_;
+    RxLineBuffer rxLines_;
+    // Monotonic clock handed to RxLineBuffer::feed(), which measures how long
+    // an unterminated tail has been waiting (kMaxPartialMs).
+    QElapsedTimer rxClock_;
     QTimer *rxFlushTimer_;
 
     // Called after every refresh that actually changed the port list (see

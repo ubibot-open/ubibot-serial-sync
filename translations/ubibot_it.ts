@@ -20,6 +20,14 @@
         <translation>Seleziona prima una porta seriale.</translation>
     </message>
     <message>
+        <source>Continuous file logging stopped: %1</source>
+        <translation>Registrazione continua su file interrotta: %1</translation>
+    </message>
+    <message>
+        <source>Resumed daily log file in %1</source>
+        <translation>Ripresa del file di log giornaliero in %1</translation>
+    </message>
+    <message>
         <source>Command library is up to date (%1).</source>
         <translation>La libreria comandi è aggiornata (%1).</translation>
     </message>
@@ -82,6 +90,10 @@
     <message>
         <source>%1 / %2</source>
         <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 already exists — choose another name, or confirm replacing it.</source>
+        <translation>%1 esiste già — scegli un altro nome o conferma la sostituzione.</translation>
     </message>
     <message>
         <source>Log saved to %1</source>
@@ -160,6 +172,25 @@
     </message>
 </context>
 <context>
+    <name>LogManager</name>
+    <message>
+        <source>Cannot create the folder %1.</source>
+        <translation>Impossibile creare la cartella %1.</translation>
+    </message>
+    <message>
+        <source>Writing the log file failed.</source>
+        <translation>Scrittura del file di log non riuscita.</translation>
+    </message>
+    <message>
+        <source>Cannot write to %1 — %2</source>
+        <translation>Impossibile scrivere in %1 — %2</translation>
+    </message>
+    <message>
+        <source>Writing to %1 failed — %2</source>
+        <translation>Scrittura in %1 non riuscita — %2</translation>
+    </message>
+</context>
+<context>
     <name>QLight::CaptionButton</name>
     <message>
         <source>Minimize</source>
@@ -228,6 +259,30 @@
 </context>
 <context>
     <name>SerialManager</name>
+    <message>
+        <source>baud rate</source>
+        <translation>velocità in baud</translation>
+    </message>
+    <message>
+        <source>data bits</source>
+        <translation>bit di dati</translation>
+    </message>
+    <message>
+        <source>parity</source>
+        <translation>parità</translation>
+    </message>
+    <message>
+        <source>stop bits</source>
+        <translation>bit di stop</translation>
+    </message>
+    <message>
+        <source>flow control</source>
+        <translation>controllo di flusso</translation>
+    </message>
+    <message>
+        <source>This port does not support the requested %1.</source>
+        <translation>Questa porta non supporta il parametro %1 richiesto.</translation>
+    </message>
     <message>
         <source>Serial port disconnected.</source>
         <translation>Porta seriale disconnessa.</translation>
@@ -757,6 +812,22 @@
     <message>
         <source>Save</source>
         <translation>Salva</translation>
+    </message>
+    <message>
+        <source>Replace existing file?</source>
+        <translation>Sostituire il file esistente?</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+
+Replace it with this session&apos;s log?</source>
+        <translation>%1 esiste già.
+
+Sostituirlo con il log di questa sessione?</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Sostituisci</translation>
     </message>
 </context>
 <context>

@@ -53,19 +53,22 @@ bool SerialManager::open(const SerialConfig &cfg, QString *error) {
     // setting than the one the user picked. Check them before opening.
     port_.setPortName(cfg.portName);
     struct Setting {
-        const char *label;
+        // Translated here rather than a plain char*: the message below reads
+        // as one sentence ("...does not support the requested baud rate"), and
+        // an English fragment inside a localized one looked broken.
+        QString label;
         bool applied;
     };
     const Setting settings[] = {
-        {"baud rate", port_.setBaudRate(cfg.baudRate)},
-        {"data bits", port_.setDataBits(cfg.dataBits)},
-        {"parity", port_.setParity(cfg.parity)},
-        {"stop bits", port_.setStopBits(cfg.stopBits)},
-        {"flow control", port_.setFlowControl(cfg.flowControl)},
+        {tr("baud rate"), port_.setBaudRate(cfg.baudRate)},
+        {tr("data bits"), port_.setDataBits(cfg.dataBits)},
+        {tr("parity"), port_.setParity(cfg.parity)},
+        {tr("stop bits"), port_.setStopBits(cfg.stopBits)},
+        {tr("flow control"), port_.setFlowControl(cfg.flowControl)},
     };
     for (const Setting &setting : settings) {
         if (setting.applied) continue;
-        if (error) *error = tr("This port does not support the requested %1.").arg(QLatin1String(setting.label));
+        if (error) *error = tr("This port does not support the requested %1.").arg(setting.label);
         port_.clearError();
         return false;
     }

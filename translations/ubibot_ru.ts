@@ -20,6 +20,14 @@
         <translation>Сначала выберите последовательный порт.</translation>
     </message>
     <message>
+        <source>Continuous file logging stopped: %1</source>
+        <translation>Непрерывная запись журнала в файл остановлена: %1</translation>
+    </message>
+    <message>
+        <source>Resumed daily log file in %1</source>
+        <translation>Возобновлена запись ежедневного журнала в %1</translation>
+    </message>
+    <message>
         <source>Command library is up to date (%1).</source>
         <translation>Библиотека команд актуальна (%1).</translation>
     </message>
@@ -82,6 +90,10 @@
     <message>
         <source>%1 / %2</source>
         <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 already exists — choose another name, or confirm replacing it.</source>
+        <translation>%1 уже существует — выберите другое имя или подтвердите замену.</translation>
     </message>
     <message>
         <source>Log saved to %1</source>
@@ -160,6 +172,25 @@
     </message>
 </context>
 <context>
+    <name>LogManager</name>
+    <message>
+        <source>Cannot create the folder %1.</source>
+        <translation>Не удалось создать папку %1.</translation>
+    </message>
+    <message>
+        <source>Writing the log file failed.</source>
+        <translation>Не удалось записать файл журнала.</translation>
+    </message>
+    <message>
+        <source>Cannot write to %1 — %2</source>
+        <translation>Не удалось записать в %1 — %2</translation>
+    </message>
+    <message>
+        <source>Writing to %1 failed — %2</source>
+        <translation>Запись в %1 не удалась — %2</translation>
+    </message>
+</context>
+<context>
     <name>QLight::CaptionButton</name>
     <message>
         <source>Minimize</source>
@@ -228,6 +259,30 @@
 </context>
 <context>
     <name>SerialManager</name>
+    <message>
+        <source>baud rate</source>
+        <translation>скорость передачи</translation>
+    </message>
+    <message>
+        <source>data bits</source>
+        <translation>биты данных</translation>
+    </message>
+    <message>
+        <source>parity</source>
+        <translation>чётность</translation>
+    </message>
+    <message>
+        <source>stop bits</source>
+        <translation>стоп-биты</translation>
+    </message>
+    <message>
+        <source>flow control</source>
+        <translation>управление потоком</translation>
+    </message>
+    <message>
+        <source>This port does not support the requested %1.</source>
+        <translation>Этот порт не поддерживает указанный параметр: %1.</translation>
+    </message>
     <message>
         <source>Serial port disconnected.</source>
         <translation>Последовательный порт отключён.</translation>
@@ -757,6 +812,22 @@
     <message>
         <source>Save</source>
         <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>Replace existing file?</source>
+        <translation>Заменить существующий файл?</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+
+Replace it with this session&apos;s log?</source>
+        <translation>%1 уже существует.
+
+Заменить его журналом этого сеанса?</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Заменить</translation>
     </message>
 </context>
 <context>
