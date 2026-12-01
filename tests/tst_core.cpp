@@ -4,14 +4,17 @@
 // Unit tests for the pure helpers behind the send/receive paths: CRC-16/MODBUS
 // framing, HEX <-> text conversion for the send box, the ANSI/control-byte
 // stripping the data monitor renders through, and the line reassembly that
-// turns arbitrary serial chunks back into log lines. None of them touches a
-// serial port or the GUI, so they need no application object.
+// turns arbitrary serial chunks back into log lines, plus the Windows file-name
+// rules behind "save log". None of them touches a serial port or the GUI, so
+// they need no application object.
 
 #include "core/ansi_text.h"
 #include "core/crc16.h"
 #include "core/hex_text.h"
+#include "core/log_path.h"
 #include "core/rx_line_buffer.h"
 
+#include <QDir>
 #include <QTest>
 
 class CoreTests : public QObject {
@@ -38,6 +41,9 @@ private slots:
     void rxBufferForcesTailAfterMaxAge();
     void rxBufferCapsNewlineLessStream();
     void rxBufferQuietSpellDetectsIdleStream();
+
+    void logPathSanitizesWindowsFileNames();
+    void logPathResolvesRelativeDirectories();
 };
 
 // CRC-16/MODBUS's published check value: crc("123456789") == 0x4B37, and the
@@ -251,6 +257,46 @@ void CoreTests::rxBufferQuietSpellDetectsIdleStream() {
     // ...but a readyRead that carried nothing is not activity.
     buffer.feed(QByteArray(), 220);
     QVERIFY(buffer.quietElapsed(150 + RxLineBuffer::kQuietMs));
+}
+
+void CoreTests::logPathSanitizesWindowsFileNames() {
+    // Separators and the characters Windows forbids are dropped, so a typed
+    // name can never steer the write out of the chosen folder.
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("../etc/passwd")), QStringLiteral("..etcpasswd"));
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("a: b?c*d|e")), QStringLiteral("a bcde"));
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("ws1 log")), QStringLiteral("ws1 log"));
+
+    // Windows silently drops trailing dots and spaces; the name we check and
+    // display has to match the name that ends up on disk.
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("log.")), QStringLiteral("log"));
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("  log ...  ")), QStringLiteral("log"));
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("...")), QString());
+
+    // Reserved device names address the device, extension or not.
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("CON")), QStringLiteral("_CON"));
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("con.txt")), QStringLiteral("_con.txt"));
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("COM3")), QStringLiteral("_COM3"));
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("LPT9")), QStringLiteral("_LPT9"));
+    // ...but only the real ones.
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("COM0")), QStringLiteral("COM0"));
+    QCOMPARE(LogPath::sanitizeBaseName(QStringLiteral("console")), QStringLiteral("console"));
+
+    // Capped so folder + name + extension stay inside MAX_PATH.
+    QVERIFY(LogPath::sanitizeBaseName(QString(400, QLatin1Char('x'))).size() <= 100);
+}
+
+void CoreTests::logPathResolvesRelativeDirectories() {
+    const QString fallback = QDir::toNativeSeparators(QDir::tempPath());
+    QCOMPARE(LogPath::resolveDirectory(QString(), fallback), fallback);
+    QCOMPARE(LogPath::resolveDirectory(QStringLiteral("   "), fallback), fallback);
+
+    const QString absolute = QDir::toNativeSeparators(QDir::tempPath());
+    QCOMPARE(LogPath::resolveDirectory(QStringLiteral("  %1  ").arg(absolute), fallback), absolute);
+
+    // A relative path lands under the default folder, never under the process's
+    // working directory (the install folder, possibly read-only).
+    const QString resolved = QDir::cleanPath(LogPath::resolveDirectory(QStringLiteral("mysub"), fallback));
+    QCOMPARE(resolved, QDir::cleanPath(QDir(fallback).filePath(QStringLiteral("mysub"))));
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

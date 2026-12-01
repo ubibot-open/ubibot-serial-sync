@@ -68,6 +68,10 @@
         <translation>序列埠已關閉</translation>
     </message>
     <message>
+        <source>Repeat send stopped: the send box is empty.</source>
+        <translation>已停止重複傳送：傳送框為空。</translation>
+    </message>
+    <message>
         <source>Not sent: invalid HEX. Use pairs of 0-9 / A-F digits, e.g. &quot;7B 22 0D 0A&quot;.</source>
         <translation>未傳送：HEX 格式無效。請使用成對的 0-9 / A-F 字元，例如 &quot;7B 22 0D 0A&quot;。</translation>
     </message>

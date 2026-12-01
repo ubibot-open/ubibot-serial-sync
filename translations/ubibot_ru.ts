@@ -68,6 +68,10 @@
         <translation>Порт закрыт</translation>
     </message>
     <message>
+        <source>Repeat send stopped: the send box is empty.</source>
+        <translation>Повторная отправка остановлена: поле отправки пусто.</translation>
+    </message>
+    <message>
         <source>Not sent: invalid HEX. Use pairs of 0-9 / A-F digits, e.g. &quot;7B 22 0D 0A&quot;.</source>
         <translation>Не отправлено: неверный HEX. Используйте пары цифр 0-9 / A-F, например &quot;7B 22 0D 0A&quot;.</translation>
     </message>

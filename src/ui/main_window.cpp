@@ -7,6 +7,7 @@
 #include "ui/main_view.h"
 
 #include <QCloseEvent>
+#include <QCoreApplication>
 #include <QEvent>
 #include <QGuiApplication>
 #include <QScreen>
@@ -52,6 +53,11 @@ MainWindow::MainWindow(AppController *controller, QWidget *parent) : MainWindowB
             resize(size);
         }
     }
+
+    // closeEvent() is not the only way out: the self-updater quits through
+    // QCoreApplication::quit(), and a session-end shutdown terminates without
+    // closing windows, so the geometry would silently stop being remembered.
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &MainWindow::saveWindowGeometry);
     retranslateUi();
 }
 
@@ -61,9 +67,11 @@ void MainWindow::changeEvent(QEvent *e) {
 }
 
 void MainWindow::closeEvent(QCloseEvent *e) {
-    SettingsStore().setWindowGeometry(saveGeometry());
+    saveWindowGeometry();
     MainWindowBase::closeEvent(e);
 }
+
+void MainWindow::saveWindowGeometry() { SettingsStore().setWindowGeometry(saveGeometry()); }
 
 void MainWindow::retranslateUi() { setWindowTitle(tr("UbiBot Serial Assistant")); }
 

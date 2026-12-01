@@ -68,6 +68,10 @@
         <translation>Port fermé</translation>
     </message>
     <message>
+        <source>Repeat send stopped: the send box is empty.</source>
+        <translation>Envoi répété arrêté : la zone d&apos;envoi est vide.</translation>
+    </message>
+    <message>
         <source>Not sent: invalid HEX. Use pairs of 0-9 / A-F digits, e.g. &quot;7B 22 0D 0A&quot;.</source>
         <translation>Non envoyé : HEX invalide. Utilisez des paires de chiffres 0-9 / A-F, par ex. « 7B 22 0D 0A ».</translation>
     </message>

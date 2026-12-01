@@ -68,6 +68,10 @@
         <translation>포트 닫힘</translation>
     </message>
     <message>
+        <source>Repeat send stopped: the send box is empty.</source>
+        <translation>반복 전송을 중지했습니다: 전송 상자가 비어 있습니다.</translation>
+    </message>
+    <message>
         <source>Not sent: invalid HEX. Use pairs of 0-9 / A-F digits, e.g. &quot;7B 22 0D 0A&quot;.</source>
         <translation>전송하지 않음: HEX 형식이 잘못되었습니다. 0-9 / A-F 두 자리씩 입력하세요(예: &quot;7B 22 0D 0A&quot;).</translation>
     </message>

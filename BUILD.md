@@ -338,7 +338,7 @@ server/                  # mock device-library update server (Go, dev/demo only)
   main.go
   data/devices.json, meta.json
 tests/
-  tst_core.cpp           # QtTest unit tests for crc16/hex_text/ansi_text/rx_line_buffer
+  tst_core.cpp           # QtTest unit tests for crc16/hex_text/ansi_text/rx_line_buffer/log_path
 docs/screenshots/        # screenshots used by README.md
 .github/workflows/release.yml
 ```
