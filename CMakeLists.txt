@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.21)
 
 
 project(UbiBotSerialAssistant
-    VERSION 0.9.3.1
+    VERSION 0.9.4.1
     DESCRIPTION "UbiBot Serial Assistant"
     LANGUAGES CXX
 )
