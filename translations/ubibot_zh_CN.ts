@@ -68,6 +68,10 @@
         <translation>串口已关闭</translation>
     </message>
     <message>
+        <source>Repeat send stopped: the send box is empty.</source>
+        <translation>已停止重复发送：发送框为空。</translation>
+    </message>
+    <message>
         <source>Not sent: invalid HEX. Use pairs of 0-9 / A-F digits, e.g. &quot;7B 22 0D 0A&quot;.</source>
         <translation>未发送：HEX 格式无效。请使用成对的 0-9 / A-F 字符，例如 &quot;7B 22 0D 0A&quot;。</translation>
     </message>

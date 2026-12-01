@@ -8,6 +8,7 @@
 #include "core/env_config.h"
 #include "core/hex_text.h"
 #include "core/language_manager.h"
+#include "core/log_path.h"
 #include "core/self_update_installer.h"
 #include "models/batch_command_model.h"
 #include "models/command_history_model.h"
@@ -47,21 +48,6 @@ LogFileFormat logFormatFromName(const QString &format, QString *extension) {
     }
     if (extension) *extension = QStringLiteral(".log");
     return LogFileFormat::PlainText;
-}
-
-// Drops path separators and every character Windows forbids in a file name:
-// a base name typed into SaveLogDialog must never be able to steer the write
-// outside the folder the user picked ("./../x") or fail with a bare "invalid
-// file name" that says nothing about which character was the problem.
-QString sanitizedFileBaseName(const QString &name) {
-    static const QString kForbidden = QStringLiteral("/\\:*?\"<>|");
-    QString out;
-    out.reserve(name.size());
-    for (const QChar c : name) {
-        if (c.unicode() < 0x20 || kForbidden.contains(c)) continue;
-        out += c;
-    }
-    return out.trimmed();
 }
 
 }  // namespace
@@ -656,7 +642,15 @@ void AppController::closePort() {
 
 void AppController::sendManualText() {
     const QString text = draftText_;
-    if (text.trimmed().isEmpty()) return;
+    if (text.trimmed().isEmpty()) {
+        // A repeat timer with nothing left to repeat would tick away forever
+        // with no visible effect; stop it and say so instead.
+        if (repeatEnabled_) {
+            setRepeatSendEnabled(false);
+            emit statusMessage(tr("Repeat send stopped: the send box is empty."));
+        }
+        return;
+    }
 
     if (!serial_.isOpen()) {
         logManager_.append(LogKind::Err, tr("Port is not open — click \"Open port\" first.").toUtf8());
@@ -898,16 +892,17 @@ AppController::LogTarget AppController::resolveLogTarget(const QString &director
     QString extension;
     target.format = logFormatFromName(format, &extension);
 
-    target.baseName = sanitizedFileBaseName(baseFileName);
-    if (target.baseName.isEmpty()) target.baseName = sanitizedFileBaseName(suggestedLogBaseName());
+    // Windows-safety rules (separators, reserved device names, trailing dots,
+    // length) live in LogPath so they can be unit-tested -- see core/log_path.h.
+    target.baseName = LogPath::sanitizeBaseName(baseFileName);
+    if (target.baseName.isEmpty()) target.baseName = LogPath::sanitizeBaseName(suggestedLogBaseName());
     if (target.baseName.isEmpty()) target.baseName = QStringLiteral("ubibot-log");
 
-    // An empty (or whitespace-only) location field used to mean "write
-    // wherever the process happens to be running from" -- i.e. the install
+    // An empty location field, or a relative one, would otherwise mean "write
+    // wherever the process happens to be running from" -- the install
     // directory, or a read-only one. Everywhere else this app defaults to the
-    // Documents folder, so do the same here.
-    target.directory = directory.trimmed();
-    if (target.directory.isEmpty()) target.directory = suggestedLogDirectory();
+    // Documents folder, so relative paths resolve there too.
+    target.directory = LogPath::resolveDirectory(directory, suggestedLogDirectory());
 
     target.path = QDir(target.directory).filePath(target.baseName + extension);
     return target;

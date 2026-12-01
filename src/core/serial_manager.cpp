@@ -183,6 +183,10 @@ void SerialManager::finishDisconnect() {
     // (a reset reason, a final error, the response that timed out).
     const QByteArray tail = port_.readAll();
     if (!tail.isEmpty()) emit dataReceived(tail);
-    emit errorOccurred(tr("Serial port disconnected."));
+    // close() first, so the listener's own closed() handling flushes that tail
+    // (it may be a line without its '\n', which it buffers) before the error
+    // line is written -- otherwise the log reads "disconnected" followed by
+    // data that looks like it arrived after the disconnect.
     close();
+    emit errorOccurred(tr("Serial port disconnected."));
 }

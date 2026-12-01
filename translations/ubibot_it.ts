@@ -68,6 +68,10 @@
         <translation>Porta chiusa</translation>
     </message>
     <message>
+        <source>Repeat send stopped: the send box is empty.</source>
+        <translation>Invio ripetuto interrotto: la casella di invio è vuota.</translation>
+    </message>
+    <message>
         <source>Not sent: invalid HEX. Use pairs of 0-9 / A-F digits, e.g. &quot;7B 22 0D 0A&quot;.</source>
         <translation>Non inviato: HEX non valido. Usa coppie di cifre 0-9 / A-F, ad es. &quot;7B 22 0D 0A&quot;.</translation>
     </message>

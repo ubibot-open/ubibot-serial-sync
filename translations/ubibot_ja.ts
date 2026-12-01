@@ -68,6 +68,10 @@
         <translation>ポートを閉じました</translation>
     </message>
     <message>
+        <source>Repeat send stopped: the send box is empty.</source>
+        <translation>連続送信を停止しました: 送信ボックスが空です。</translation>
+    </message>
+    <message>
         <source>Not sent: invalid HEX. Use pairs of 0-9 / A-F digits, e.g. &quot;7B 22 0D 0A&quot;.</source>
         <translation>送信しませんでした：HEX が無効です。0-9 / A-F の 2 桁ずつで入力してください（例：&quot;7B 22 0D 0A&quot;）。</translation>
     </message>

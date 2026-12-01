@@ -34,12 +34,14 @@ public:
 protected:
     void changeEvent(QEvent *e) override;
     // Persists the window geometry on the way out -- the counterpart of the
-    // restore in the constructor (SettingsStore::windowGeometry() had no
-    // caller at all before this).
+    // restore in the constructor. Called from closeEvent() and from
+    // QCoreApplication::aboutToQuit (which is the only one of the two that
+    // fires for the self-updater's quit()).
     void closeEvent(QCloseEvent *e) override;
 
 private:
     void retranslateUi();
+    void saveWindowGeometry();
 
     MainView *view_;
 };
