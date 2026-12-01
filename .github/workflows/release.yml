@@ -437,3 +437,51 @@ jobs:
           files: dist/*
           generate_release_notes: true
           make_latest: true
+
+  # Gitee's free plan has no hosted CI, so the packages are built here and
+  # copied over afterwards. This job is deliberately separate from `publish`:
+  # a Gitee outage or an expired token must not make the GitHub Release look
+  # failed, and re-running it is safe (the script skips assets that already
+  # exist). It only creates/updates a release and uploads files -- it never
+  # pushes code or tags, because the Gitee repository is a separately
+  # maintained Chinese edition with its own commits.
+  #
+  # Requires a GITEE_TOKEN repository secret; without it the job warns and
+  # skips instead of failing. See docs/gitee-release-mirror.md.
+  publish-gitee:
+    needs: [prepare, publish]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Check Gitee token
+        id: check
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          if [ -z "$GITEE_TOKEN" ]; then
+            echo "::warning::GITEE_TOKEN is not set; skipping the Gitee mirror. See docs/gitee-release-mirror.md."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mirror release to Gitee
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/sync_gitee_release.py \
+            --tag "v${{ needs.prepare.outputs.version }}" \
+            --assets-dir dist \
+            --assets all \
+            --gitee-owner ubibot-open \
+            --gitee-repo ubibot-serial-sync
