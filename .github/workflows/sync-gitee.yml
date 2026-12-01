@@ -1,0 +1,70 @@
+name: Sync Gitee Release
+
+# Manual backfill / re-sync of a GitHub Release's assets to Gitee. The normal
+# path is automatic: .github/workflows/release.yml mirrors every v* tag right
+# after the GitHub Release is published. Use this workflow when
+#   * a release predates the automatic mirror (e.g. v0.9.2.1, v0.9.3.1), or
+#   * the automatic mirror failed and you want to retry without rebuilding.
+#
+# It never rebuilds anything -- it downloads the assets of the existing GitHub
+# Release and uploads the ones Gitee does not have yet. Re-running is safe.
+#
+# Setup (one time): add a repository secret GITEE_TOKEN with a Gitee personal
+# access token that can write to ubibot-open/ubibot-serial-sync. See
+# docs/gitee-release-mirror.md.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'GitHub Release tag to mirror, e.g. v0.9.3.1'
+        required: true
+      assets:
+        description: 'Which assets to mirror'
+        type: choice
+        options:
+          - all
+          - versioned
+        default: all
+      update_body:
+        description: 'Overwrite the Gitee release description with the GitHub one'
+        type: boolean
+        default: false
+      replace:
+        description: 'Delete and re-upload assets that already exist'
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Only report what would be uploaded (no token needed)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Gitee token
+        if: ${{ !inputs.dry_run }}
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          if [ -z "$GITEE_TOKEN" ]; then
+            echo "::error::GITEE_TOKEN is not set. Add it under Settings -> Secrets and variables -> Actions. See docs/gitee-release-mirror.md."
+            exit 1
+          fi
+
+      - name: Mirror release to Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          args=(--tag "${{ inputs.tag }}" --assets "${{ inputs.assets }}")
+          if [ "${{ inputs.update_body }}" = "true" ]; then args+=(--update-body); fi
+          if [ "${{ inputs.replace }}" = "true" ]; then args+=(--replace); fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then args+=(--dry-run); fi
+          python3 scripts/sync_gitee_release.py "${args[@]}"
