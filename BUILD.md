@@ -184,10 +184,12 @@ ctest --test-dir build --build-config Release --output-on-failure   # multi-conf
 
 `tests/tst_core.cpp` covers the pure helpers behind sending and receiving --
 CRC-16/MODBUS framing (including byte order on the wire), strict HEX <-> text
-conversion, and the ANSI/control-byte stripping the data monitor renders
-through. They need no serial hardware and no GUI, so they run on any machine;
-the Release workflow runs them before packaging, so a regression stops a
-release rather than shipping.
+conversion, the ANSI/control-byte stripping the data monitor renders through,
+and the line reassembly that turns arbitrary serial chunks back into log lines
+(including the slow-line case: a 100-byte response takes ~104 ms of wire time at
+9600 baud, so it must not be split in half). They need no serial hardware and
+no GUI, so they run on any machine; the Release workflow runs them before
+packaging, so a regression stops a release rather than shipping.
 
 ## Releasing a new version
 
@@ -196,7 +198,7 @@ There is exactly one place to edit: the `VERSION` in `CMakeLists.txt`'s
 
 ```cmake
 project(UbiBotSerialAssistant
-    VERSION 0.8.1.1
+    VERSION 0.9.2.1
     ...
 )
 ```
@@ -336,7 +338,7 @@ server/                  # mock device-library update server (Go, dev/demo only)
   main.go
   data/devices.json, meta.json
 tests/
-  tst_core.cpp           # QtTest unit tests for crc16/hex_text/ansi_text
+  tst_core.cpp           # QtTest unit tests for crc16/hex_text/ansi_text/rx_line_buffer
 docs/screenshots/        # screenshots used by README.md
 .github/workflows/release.yml
 ```

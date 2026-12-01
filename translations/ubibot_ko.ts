@@ -20,6 +20,14 @@
         <translation>먼저 시리얼 포트를 선택하세요.</translation>
     </message>
     <message>
+        <source>Continuous file logging stopped: %1</source>
+        <translation>연속 파일 로깅이 중지되었습니다: %1</translation>
+    </message>
+    <message>
+        <source>Resumed daily log file in %1</source>
+        <translation>%1의 일별 로그 파일을 다시 시작했습니다</translation>
+    </message>
+    <message>
         <source>Command library is up to date (%1).</source>
         <translation>명령 라이브러리가 최신입니다(%1).</translation>
     </message>
@@ -82,6 +90,10 @@
     <message>
         <source>%1 / %2</source>
         <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 already exists — choose another name, or confirm replacing it.</source>
+        <translation>%1 파일이 이미 있습니다 — 다른 이름을 선택하거나 교체를 확인하세요.</translation>
     </message>
     <message>
         <source>Log saved to %1</source>
@@ -160,6 +172,25 @@
     </message>
 </context>
 <context>
+    <name>LogManager</name>
+    <message>
+        <source>Cannot create the folder %1.</source>
+        <translation>%1 폴더를 만들 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Writing the log file failed.</source>
+        <translation>로그 파일 쓰기에 실패했습니다.</translation>
+    </message>
+    <message>
+        <source>Cannot write to %1 — %2</source>
+        <translation>%1에 쓸 수 없습니다 — %2</translation>
+    </message>
+    <message>
+        <source>Writing to %1 failed — %2</source>
+        <translation>%1 쓰기에 실패했습니다 — %2</translation>
+    </message>
+</context>
+<context>
     <name>QLight::CaptionButton</name>
     <message>
         <source>Minimize</source>
@@ -228,6 +259,30 @@
 </context>
 <context>
     <name>SerialManager</name>
+    <message>
+        <source>baud rate</source>
+        <translation>전송 속도</translation>
+    </message>
+    <message>
+        <source>data bits</source>
+        <translation>데이터 비트</translation>
+    </message>
+    <message>
+        <source>parity</source>
+        <translation>패리티</translation>
+    </message>
+    <message>
+        <source>stop bits</source>
+        <translation>정지 비트</translation>
+    </message>
+    <message>
+        <source>flow control</source>
+        <translation>흐름 제어</translation>
+    </message>
+    <message>
+        <source>This port does not support the requested %1.</source>
+        <translation>이 포트는 요청한 %1을(를) 지원하지 않습니다.</translation>
+    </message>
     <message>
         <source>Serial port disconnected.</source>
         <translation>시리얼 포트 연결이 끊어졌습니다.</translation>
@@ -757,6 +812,22 @@
     <message>
         <source>Save</source>
         <translation>저장</translation>
+    </message>
+    <message>
+        <source>Replace existing file?</source>
+        <translation>기존 파일을 바꾸시겠습니까?</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+
+Replace it with this session&apos;s log?</source>
+        <translation>%1 파일이 이미 있습니다.
+
+이번 세션의 로그로 바꾸시겠습니까?</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>바꾸기</translation>
     </message>
 </context>
 <context>

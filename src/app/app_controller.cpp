@@ -100,7 +100,8 @@ AppController::AppController(QObject *parent) : QObject(parent) {
 
     rxFlushTimer_ = new QTimer(this);
     rxFlushTimer_->setSingleShot(true);
-    connect(rxFlushTimer_, &QTimer::timeout, this, &AppController::flushRxLineBuffer);
+    connect(rxFlushTimer_, &QTimer::timeout, this, &AppController::onRxFlushTimer);
+    rxClock_.start();
 
     // Polling, not a native hot-plug notification -- QtSerialPort has no
     // cross-platform "device attached/removed" signal (Windows/macOS/Linux
@@ -572,55 +573,46 @@ QString AppController::crcEchoSuffix(const QByteArray &data, bool crc) const {
 }
 
 void AppController::handleIncomingData(const QByteArray &data) {
-    // Longest line this will buffer before flushing it unterminated -- well
-    // past any real device log line, so it only ever kicks in for a
-    // no-newlines-at-all binary stream.
-    static constexpr int kMaxBufferedLine = 8192;
-
-    rxLineBuffer_ += data;
-
-    // Collected and handed to LogManager as one appendBatch() call instead
-    // of one logManager_.append() per line -- a device dumping a large
-    // stored log can hand this hundreds of thousands of lines in a single
-    // burst (spread across many dataReceived calls, or occasionally all at
-    // once if the OS buffered heavily before this had a chance to read),
-    // and appending them one at a time meant one full model-update +
-    // data-monitor-document cycle per line. Individually cheap, but
-    // multiplied across that many lines -- and with an O(document size)
-    // cost buried in evicting the oldest one once the scrollback is at
-    // capacity -- that was slow enough to freeze the UI outright. See
-    // LogManager::appendBatch()/LogListModel's entriesAppended handler.
-    QList<QByteArray> lines;
-    int start = 0;
-    while (true) {
-        const int newlineAt = rxLineBuffer_.indexOf('\n', start);
-        if (newlineAt < 0) break;
-        QByteArray line = rxLineBuffer_.mid(start, newlineAt - start);
-        if (line.endsWith('\r')) line.chop(1);
-        lines.push_back(line);
-        start = newlineAt + 1;
-    }
+    // Splitting/joining is RxLineBuffer's (see core/rx_line_buffer.h); only
+    // the timer half of the policy lives here. Collected and handed to
+    // LogManager as one appendBatch() call instead of one append() per line:
+    // a device dumping a large stored log can hand this hundreds of
+    // thousands of lines, and appending them one at a time meant one full
+    // model-update + data-monitor-document cycle per line, which was slow
+    // enough to freeze the UI outright.
+    const QList<QByteArray> lines = rxLines_.feed(data, rxClock_.elapsed());
     if (!lines.isEmpty()) logManager_.appendBatch(LogKind::Rx, lines);
-    rxLineBuffer_ = rxLineBuffer_.mid(start);
 
-    if (rxLineBuffer_.size() >= kMaxBufferedLine) {
-        flushRxLineBuffer();
-    } else if (!rxLineBuffer_.isEmpty()) {
-        // Only arm the timer if it isn't already running: restarting it on
-        // every chunk would push the flush out indefinitely for a device
-        // that keeps trickling bytes without ever sending a newline.
-        if (!rxFlushTimer_->isActive()) rxFlushTimer_->start(80);
-    } else {
+    if (rxLines_.isEmpty()) {
         rxFlushTimer_->stop();
+    } else {
+        // Restarted on every chunk on purpose: the timer firing therefore
+        // means the stream went quiet, which is what ends a line with no
+        // trailing '\n'. Arming it only once would cut such a line short as
+        // soon as it takes longer to arrive than the interval -- a 100-byte
+        // response is ~104 ms of wire time at 9600 baud. RxLineBuffer covers
+        // the opposite case (a stream that never goes quiet) with
+        // kMaxPartialMs.
+        rxFlushTimer_->start(RxLineBuffer::kQuietMs);
     }
 }
 
+void AppController::onRxFlushTimer() {
+    if (!rxLines_.quietElapsed(rxClock_.elapsed())) {
+        // A chunk landed after the timer was armed (timers are not exact), so
+        // the line is still arriving -- wait for the next quiet spell instead
+        // of cutting it in half.
+        if (!rxLines_.isEmpty()) rxFlushTimer_->start(RxLineBuffer::kQuietMs);
+        return;
+    }
+    flushRxLineBuffer();
+}
+
 void AppController::flushRxLineBuffer() {
-    if (rxLineBuffer_.isEmpty()) return;
-    QByteArray line = rxLineBuffer_;
-    if (line.endsWith('\r')) line.chop(1);
+    rxFlushTimer_->stop();
+    const QByteArray line = rxLines_.takeRemainder();
+    if (line.isEmpty()) return;
     logManager_.append(LogKind::Rx, line);
-    rxLineBuffer_.clear();
 }
 
 bool AppController::openPort(const QString &portName, int baudRate, int dataBits, int parity, int stopBits,

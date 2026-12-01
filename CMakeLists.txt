@@ -62,6 +62,8 @@ qt_add_executable(UbiBotSerialAssistant
     src/core/log_entry.h
     src/core/log_manager.h
     src/core/log_manager.cpp
+    src/core/rx_line_buffer.h
+    src/core/rx_line_buffer.cpp
     src/core/serial_manager.h
     src/core/serial_manager.cpp
     src/core/settings_store.h
@@ -245,6 +247,8 @@ add_executable(ubibot-core-tests
     src/core/crc16.cpp
     src/core/hex_text.h
     src/core/hex_text.cpp
+    src/core/rx_line_buffer.h
+    src/core/rx_line_buffer.cpp
 )
 target_include_directories(ubibot-core-tests PRIVATE src)
 target_link_libraries(ubibot-core-tests PRIVATE Qt6::Core Qt6::Test)

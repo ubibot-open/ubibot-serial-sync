@@ -20,6 +20,14 @@
         <translation>先にシリアルポートを選択してください。</translation>
     </message>
     <message>
+        <source>Continuous file logging stopped: %1</source>
+        <translation>継続的なファイルログを停止しました: %1</translation>
+    </message>
+    <message>
+        <source>Resumed daily log file in %1</source>
+        <translation>%1 の日次ログファイルを再開しました</translation>
+    </message>
+    <message>
         <source>Command library is up to date (%1).</source>
         <translation>コマンドライブラリは最新です（%1）。</translation>
     </message>
@@ -82,6 +90,10 @@
     <message>
         <source>%1 / %2</source>
         <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 already exists — choose another name, or confirm replacing it.</source>
+        <translation>%1 は既に存在します — 別の名前を選ぶか、置き換えを確認してください。</translation>
     </message>
     <message>
         <source>Log saved to %1</source>
@@ -160,6 +172,25 @@
     </message>
 </context>
 <context>
+    <name>LogManager</name>
+    <message>
+        <source>Cannot create the folder %1.</source>
+        <translation>フォルダー %1 を作成できません。</translation>
+    </message>
+    <message>
+        <source>Writing the log file failed.</source>
+        <translation>ログファイルの書き込みに失敗しました。</translation>
+    </message>
+    <message>
+        <source>Cannot write to %1 — %2</source>
+        <translation>%1 に書き込めません — %2</translation>
+    </message>
+    <message>
+        <source>Writing to %1 failed — %2</source>
+        <translation>%1 への書き込みに失敗しました — %2</translation>
+    </message>
+</context>
+<context>
     <name>QLight::CaptionButton</name>
     <message>
         <source>Minimize</source>
@@ -228,6 +259,30 @@
 </context>
 <context>
     <name>SerialManager</name>
+    <message>
+        <source>baud rate</source>
+        <translation>ボーレート</translation>
+    </message>
+    <message>
+        <source>data bits</source>
+        <translation>データビット</translation>
+    </message>
+    <message>
+        <source>parity</source>
+        <translation>パリティ</translation>
+    </message>
+    <message>
+        <source>stop bits</source>
+        <translation>ストップビット</translation>
+    </message>
+    <message>
+        <source>flow control</source>
+        <translation>フロー制御</translation>
+    </message>
+    <message>
+        <source>This port does not support the requested %1.</source>
+        <translation>このポートは指定された%1をサポートしていません。</translation>
+    </message>
     <message>
         <source>Serial port disconnected.</source>
         <translation>シリアルポートが切断されました。</translation>
@@ -757,6 +812,22 @@
     <message>
         <source>Save</source>
         <translation>保存</translation>
+    </message>
+    <message>
+        <source>Replace existing file?</source>
+        <translation>既存のファイルを置き換えますか？</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+
+Replace it with this session&apos;s log?</source>
+        <translation>%1 は既に存在します。
+
+このセッションのログで置き換えますか？</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>置き換える</translation>
     </message>
 </context>
 <context>

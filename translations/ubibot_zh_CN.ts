@@ -20,6 +20,14 @@
         <translation>请先选择一个串口。</translation>
     </message>
     <message>
+        <source>Continuous file logging stopped: %1</source>
+        <translation>连续文件日志已停止：%1</translation>
+    </message>
+    <message>
+        <source>Resumed daily log file in %1</source>
+        <translation>已恢复 %1 中的每日日志文件</translation>
+    </message>
+    <message>
         <source>Command library is up to date (%1).</source>
         <translation>指令库已是最新（%1）。</translation>
     </message>
@@ -82,6 +90,10 @@
     <message>
         <source>%1 / %2</source>
         <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 already exists — choose another name, or confirm replacing it.</source>
+        <translation>%1 已存在 — 请换一个名称，或确认替换。</translation>
     </message>
     <message>
         <source>Log saved to %1</source>
@@ -160,6 +172,25 @@
     </message>
 </context>
 <context>
+    <name>LogManager</name>
+    <message>
+        <source>Cannot create the folder %1.</source>
+        <translation>无法创建文件夹 %1。</translation>
+    </message>
+    <message>
+        <source>Writing the log file failed.</source>
+        <translation>写入日志文件失败。</translation>
+    </message>
+    <message>
+        <source>Cannot write to %1 — %2</source>
+        <translation>无法写入 %1 — %2</translation>
+    </message>
+    <message>
+        <source>Writing to %1 failed — %2</source>
+        <translation>写入 %1 失败 — %2</translation>
+    </message>
+</context>
+<context>
     <name>QLight::CaptionButton</name>
     <message>
         <source>Minimize</source>
@@ -228,6 +259,30 @@
 </context>
 <context>
     <name>SerialManager</name>
+    <message>
+        <source>baud rate</source>
+        <translation>波特率</translation>
+    </message>
+    <message>
+        <source>data bits</source>
+        <translation>数据位</translation>
+    </message>
+    <message>
+        <source>parity</source>
+        <translation>校验位</translation>
+    </message>
+    <message>
+        <source>stop bits</source>
+        <translation>停止位</translation>
+    </message>
+    <message>
+        <source>flow control</source>
+        <translation>流控</translation>
+    </message>
+    <message>
+        <source>This port does not support the requested %1.</source>
+        <translation>此串口不支持所选的%1。</translation>
+    </message>
     <message>
         <source>Serial port disconnected.</source>
         <translation>串口已断开连接。</translation>
@@ -757,6 +812,22 @@
     <message>
         <source>Save</source>
         <translation>保存</translation>
+    </message>
+    <message>
+        <source>Replace existing file?</source>
+        <translation>替换现有文件？</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+
+Replace it with this session&apos;s log?</source>
+        <translation>%1 已存在。
+
+是否用本次会话的日志替换它？</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>替换</translation>
     </message>
 </context>
 <context>

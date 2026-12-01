@@ -20,6 +20,14 @@
         <translation>Sélectionnez d&apos;abord un port série.</translation>
     </message>
     <message>
+        <source>Continuous file logging stopped: %1</source>
+        <translation>L&apos;enregistrement continu dans un fichier a été arrêté : %1</translation>
+    </message>
+    <message>
+        <source>Resumed daily log file in %1</source>
+        <translation>Reprise du journal quotidien dans %1</translation>
+    </message>
+    <message>
         <source>Command library is up to date (%1).</source>
         <translation>La bibliothèque de commandes est à jour (%1).</translation>
     </message>
@@ -82,6 +90,10 @@
     <message>
         <source>%1 / %2</source>
         <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 already exists — choose another name, or confirm replacing it.</source>
+        <translation>%1 existe déjà — choisissez un autre nom ou confirmez le remplacement.</translation>
     </message>
     <message>
         <source>Log saved to %1</source>
@@ -160,6 +172,25 @@
     </message>
 </context>
 <context>
+    <name>LogManager</name>
+    <message>
+        <source>Cannot create the folder %1.</source>
+        <translation>Impossible de créer le dossier %1.</translation>
+    </message>
+    <message>
+        <source>Writing the log file failed.</source>
+        <translation>L&apos;écriture du fichier journal a échoué.</translation>
+    </message>
+    <message>
+        <source>Cannot write to %1 — %2</source>
+        <translation>Impossible d&apos;écrire dans %1 — %2</translation>
+    </message>
+    <message>
+        <source>Writing to %1 failed — %2</source>
+        <translation>Échec de l&apos;écriture dans %1 — %2</translation>
+    </message>
+</context>
+<context>
     <name>QLight::CaptionButton</name>
     <message>
         <source>Minimize</source>
@@ -228,6 +259,30 @@
 </context>
 <context>
     <name>SerialManager</name>
+    <message>
+        <source>baud rate</source>
+        <translation>débit en bauds</translation>
+    </message>
+    <message>
+        <source>data bits</source>
+        <translation>bits de données</translation>
+    </message>
+    <message>
+        <source>parity</source>
+        <translation>parité</translation>
+    </message>
+    <message>
+        <source>stop bits</source>
+        <translation>bits d&apos;arrêt</translation>
+    </message>
+    <message>
+        <source>flow control</source>
+        <translation>contrôle de flux</translation>
+    </message>
+    <message>
+        <source>This port does not support the requested %1.</source>
+        <translation>Ce port ne prend pas en charge le paramètre %1 demandé.</translation>
+    </message>
     <message>
         <source>Serial port disconnected.</source>
         <translation>Port série déconnecté.</translation>
@@ -757,6 +812,22 @@
     <message>
         <source>Save</source>
         <translation>Enregistrer</translation>
+    </message>
+    <message>
+        <source>Replace existing file?</source>
+        <translation>Remplacer le fichier existant ?</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+
+Replace it with this session&apos;s log?</source>
+        <translation>%1 existe déjà.
+
+Le remplacer par le journal de cette session ?</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Remplacer</translation>
     </message>
 </context>
 <context>
