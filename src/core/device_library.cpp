@@ -47,7 +47,7 @@ CommandType readCommandType(const QJsonObject &cmdObj) {
     return CommandType::Query;
 }
 
-// See docs/device-json-protocol-schema.md#5 -- string values chosen to
+// See device-library/schema/devices.schema.json -- string values chosen to
 // match Qt's own enum names, restricted to the subset SerialOptions (the
 // dropdown's model source) actually offers, so a value read here is
 // always resolvable back to a combo-box row.

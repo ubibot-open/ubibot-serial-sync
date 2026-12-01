@@ -159,16 +159,20 @@
 <context>
     <name>DeviceLibraryUpdateClient</name>
     <message>
-        <source>Remote update server not configured (.env).</source>
-        <translation>未設定遠端更新伺服器（.env）。</translation>
+        <source>No update source configured.</source>
+        <translation>未設定更新來源。</translation>
+    </message>
+    <message>
+        <source>Could not reach the update server: %1</source>
+        <translation>無法連線更新伺服器：%1</translation>
     </message>
     <message>
         <source>Malformed response: %1</source>
         <translation>回應格式錯誤：%1</translation>
     </message>
     <message>
-        <source>Checksum mismatch -- downloaded data may be corrupted.</source>
-        <translation>校驗和不符，下載的資料可能已損毀。</translation>
+        <source>Checksum mismatch -- the download may be incomplete or stale. Please try again.</source>
+        <translation>校驗不符 —— 下載可能不完整或已過期，請重試。</translation>
     </message>
     <message>
         <source>Response has no models[] array.</source>

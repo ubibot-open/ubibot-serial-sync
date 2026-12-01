@@ -38,7 +38,7 @@ QVariant CommandListModel::data(const QModelIndex &index, int role) const {
     case NameRole: return cmd.name.text();
     case CmdRole: return cmd.wirePayload();
     // AT protocol only: JSON commands' own `params` is documentation-only
-    // (see docs/device-json-protocol-schema.md#6) -- it lists what
+    // (see device-library/schema/devices.schema.json) -- it lists what
     // placeholders the payload carries, but was never meant to open the
     // AT-style structured params form, whose DeviceCommand::resolve() only
     // substitutes into cmdTemplate (empty for JSON commands, which stage
@@ -65,7 +65,8 @@ namespace {
 // `id`; legacy AT commands don't, so those keep using name.zh like
 // favorites used to (and still lose their place in the manual order if
 // renamed -- same pre-existing caveat that key had). See
-// docs/device-json-protocol-schema.md#11.
+// device-library/schema/devices.schema.json ("id" is optional in the data;
+// name.zh is the documented fallback key).
 QString commandKey(const DeviceCommand &cmd) { return cmd.id.isEmpty() ? cmd.name.zh : cmd.id; }
 }  // namespace
 

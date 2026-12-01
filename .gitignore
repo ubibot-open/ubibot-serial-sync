@@ -14,3 +14,6 @@ out/
 # since the URL/key can differ per environment.
 .env
 .mcp.json
+
+# Go mock server binary (go build ./... in server/)
+/server/device-library-mock-server.exe
