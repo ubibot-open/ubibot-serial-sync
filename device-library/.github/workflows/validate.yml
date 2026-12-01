@@ -1,0 +1,70 @@
+name: validate-and-publish
+
+# Everything the app receives is these two files, so "does it match the schema
+# and its own manifest" is the whole safety net -- and it has to pass before a
+# merge can reach the clients.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install jsonschema
+        run: pip install 'jsonschema>=4,<5'
+
+      - name: Validate
+        run: python tools/validate.py
+
+  # The app's second URL is this repository's *newest release*, so every
+  # published version has to exist as a release with both files attached.
+  # (The first URL -- raw.githubusercontent -- needs nothing but the commit;
+  # this one is the fallback for networks where that host is blocked.)
+  #
+  # One release per library version, tagged with it, so the history stays
+  # browsable and an old client can still be handed an old file set.
+  publish:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish release for this library version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          echo "library version: $version"
+
+          python3 - > notes.md <<'PY'
+          import json
+          manifest = json.load(open("version.json"))
+          changelog = manifest.get("changelog", {})
+          print(changelog.get("zh", ""))
+          print()
+          print(changelog.get("en", ""))
+          PY
+
+          if gh release view "$version" >/dev/null 2>&1; then
+            # Same version republished (a fix to the data, not a new version):
+            # replace the assets in place and make sure it stays "latest".
+            gh release upload "$version" version.json devices.json --clobber
+            gh release edit "$version" --latest
+          else
+            gh release create "$version" version.json devices.json \
+              --title "$version" --notes-file notes.md --latest
+          fi

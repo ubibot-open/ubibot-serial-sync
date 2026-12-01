@@ -1,0 +1,4 @@
+# The app hashes the exact bytes it downloads, and both hosts (raw.githubusercontent
+# and the release assets) serve the committed bytes -- a checkout that rewrote line
+# endings on Windows would make every client see a checksum mismatch. Pin LF.
+* text=auto eol=lf

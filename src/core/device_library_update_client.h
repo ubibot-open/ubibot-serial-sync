@@ -6,53 +6,65 @@
 #include <QByteArray>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <functional>
 
 class QNetworkAccessManager;
-class QNetworkReply;
 
-// Talks to the backend described in docs/device-library-update-protocol.md --
-// two read-only JSON endpoints: {baseUrl}/version (cheap metadata, "is there
-// anything newer") and {baseUrl}/latest (the full devices.json-shaped
-// payload to actually apply). AppController owns one instance and reacts to
-// the signals below to update its own libraryUpdate* properties and, on a
-// successful fetch, hand the raw bytes to DeviceLibrary::loadFromJsonText().
+// Reads the published device-command library (models + their commands) from a
+// plain static host -- two files, no backend, no authentication:
 //
-// baseUrl/apiKey come from EnvConfig (a ".env" file deliberately not part of
-// this repo -- see docs/device-library-update-protocol.md#2). An empty
-// baseUrl means "remote update disabled": isConfigured() is false and both
-// checkForUpdate()/fetchLatest() synchronously emit an error signal instead
-// of making a request, so callers don't need to special-case this
-// themselves.
+//   {base}/version.json   manifest: {"version", "sha256", "minAppVersion",
+//                         "publishedAt", "changelog": {"zh","en"}}
+//   {base}/devices.json   the full {version, models[...]} document the app
+//                         loads, byte-for-byte identical to what the
+//                         publisher hashed into the manifest
+//
+// See docs/device-library-update-protocol.md for the hosting layout (a
+// separate public data repository, read straight from raw.githubusercontent
+// with the repo's release assets as the fallback), the integrity rules, and
+// why there is no API key to steal.
+//
+// Several base URLs can be passed: they are tried in order, and only when
+// every one of them fails does the caller see an error. That is what makes
+// the same data reachable from networks where the primary host is blocked or
+// slow. A ".env" DEVICE_LIBRARY_API_BASE_URL replaces the whole list, which
+// is the local-mock / self-hosted path.
 class DeviceLibraryUpdateClient : public QObject {
     Q_OBJECT
 public:
-    explicit DeviceLibraryUpdateClient(QString baseUrl, QString apiKey, QObject *parent = nullptr);
+    // The compiled-in list used when nothing is configured in ".env": the
+    // published data repository, then its CDN mirror.
+    static QStringList defaultBaseUrls();
 
-    bool isConfigured() const { return !baseUrl_.isEmpty(); }
+    explicit DeviceLibraryUpdateClient(QStringList baseUrls, QString apiKey = QString(),
+                                       QObject *parent = nullptr);
 
-    // GET {baseUrl}/version. currentVersion is compared against the
-    // response's own "version" as plain strings (see protocol doc for the
-    // recommended lib-YYYY.MM.DD[.N] format, which sorts correctly as text)
-    // to decide the updateAvailable flag on checkFinished.
+    bool isConfigured() const { return !baseUrls_.isEmpty(); }
+
+    // GET {base}/version.json. currentVersion is compared against the
+    // manifest's own "version" as plain strings (the documented
+    // lib-YYYY.MM.DD[.N] format sorts correctly as text) to decide
+    // updateAvailable. Also remembers the manifest's "sha256", which
+    // fetchLatest() then verifies the payload against.
     void checkForUpdate(const QString &currentVersion);
 
-    // GET {baseUrl}/latest. Verifies the X-Content-SHA256 response header
-    // (if the server sent one) against the raw response body before
-    // reporting success -- a mismatch is reported as an error and the
-    // payload is discarded rather than handed to the caller.
+    // GET {base}/devices.json. Verifies the body against the manifest's
+    // "sha256" from the last checkForUpdate(), or the X-Content-SHA256
+    // response header if a self-hosted server sends one; a mismatch is
+    // reported as an error and the payload is discarded rather than handed
+    // to the caller.
     void fetchLatest();
 
 signals:
     // updateAvailable/remoteVersion/minAppVersion/message are meaningless
-    // when ok is false. message is whichever of the server's localized
+    // when ok is false. message is whichever of the manifest's
     // changelog.zh/changelog.en matches the app's current language, empty if
-    // the server didn't send a changelog. minAppVersion is the response's
-    // own field verbatim (empty when the server didn't send one, meaning "no
-    // minimum") -- comparing it against the running app's own version is
-    // left to the caller (AppController), since this class has no notion of
-    // "the app's version".
+    // the publisher didn't send a changelog. minAppVersion is the manifest's
+    // own field verbatim (empty meaning "no minimum") -- comparing it
+    // against the running app's version is left to the caller, since this
+    // class has no notion of "the app's version".
     void checkFinished(bool ok, bool updateAvailable, const QString &remoteVersion, const QString &minAppVersion,
                         const QString &message, const QString &error);
     // rawJson is exactly what DeviceLibrary::loadFromJsonText() expects --
@@ -61,9 +73,17 @@ signals:
     void fetchFinished(bool ok, const QString &version, const QByteArray &rawJson, const QString &error);
 
 private:
-    void get(const QString &path, const std::function<void(QNetworkReply *)> &onFinished);
+    // One completed request, whichever base URL produced it. `sha256Header`
+    // is the X-Content-SHA256 response header (empty on static hosting).
+    using ResponseHandler =
+        std::function<void(bool ok, const QByteArray &body, const QByteArray &sha256Header, const QString &error)>;
+
+    void get(const QString &path, const ResponseHandler &onFinished);
+    void tryBase(int index, const QString &path, const ResponseHandler &onFinished);
 
     QNetworkAccessManager *manager_;
-    QString baseUrl_;
+    QStringList baseUrls_;
     QString apiKey_;
+    // "sha256" from the version.json fetched by the last checkForUpdate().
+    QString pendingSha256_;
 };

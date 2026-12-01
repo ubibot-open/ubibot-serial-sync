@@ -1,19 +1,26 @@
 // Copyright (C) 2026 UbiBot Co., Ltd.
 // SPDX-License-Identifier: LGPL-3.0-only
 
-// Command device-library-mock-server is a stand-in for the real backend
-// described in docs/device-library-update-protocol.md -- it implements just
-// the two read-only JSON endpoints the desktop app calls (GET
-// /api/device-library/version and GET /api/device-library/latest, matching
-// the path layout of the real Laravel backend in ubibot-appcenter's
-// routes/api.php), reading their data straight from the two files under
-// data/ so testing "there's an update" is just editing JSON and refreshing,
-// no rebuild needed. No authentication -- every request is served as-is;
-// the app's optional X-Api-Key header (see core/device_library_update_client.h)
-// is simply ignored here.
+// Command device-library-mock-server stands in for the static publishing site
+// the desktop app reads (see docs/device-library-update-protocol.md). It
+// serves exactly the two files the real hosting serves, at the same paths:
+//
+//	GET /version.json  manifest (version, sha256, publishedAt, minAppVersion,
+//	                   changelog, modelCount, commandCount)
+//	GET /devices.json  the device library document, byte for byte as it sits
+//	                   in data/devices.json, with an X-Content-SHA256 header
+//
+// Everything is re-read from disk on every request, so after editing
+// data/devices.json (or meta.json) clicking "Check for updates" in the app is
+// enough to see the new state -- no restart, no rebuild, no database.
+//
+// No authentication anywhere: the published files are public by design (the
+// library also ships inside every app build). This server exists so that
+// scenario can be exercised locally, not because production needs a backend.
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -25,39 +32,38 @@ import (
 )
 
 // localizedText mirrors the client's LocalizedText ({zh, en}) -- see
-// docs/device-library-update-protocol.md and src/core/device_library.h.
+// src/core/device_library.h and docs/device-library-update-protocol.md.
 type localizedText struct {
 	Zh string `json:"zh"`
 	En string `json:"en"`
 }
 
-// meta.json holds the handful of fields that aren't already part of
-// devices.json's own schema -- editing this file (not the Go source) is how
-// you change what /version reports without recompiling.
+// meta.json holds the manifest fields that devices.json itself doesn't carry
+// -- the same split the real data repository uses (version.json next to
+// devices.json). Editing this file is how a changelog or a minimum app
+// version changes without touching the library.
 type meta struct {
 	PublishedAt   string        `json:"publishedAt"`
 	MinAppVersion string        `json:"minAppVersion"`
 	Changelog     localizedText `json:"changelog"`
 }
 
-// The parts of devices.json this server actually needs to look at -- models
-// is kept as raw JSON (untouched, passed straight through to /latest's
-// response) rather than fully modeled, since this server never needs to
-// understand a command's own fields, just count them.
+// Just enough of devices.json to fill in the manifest's counts.
 type devicesDoc struct {
 	Version string            `json:"version"`
 	Models  []json.RawMessage `json:"models"`
 }
 
-// Just enough of a model to count its commands for /version's modelCount/
-// commandCount fields.
 type modelForCounting struct {
 	Commands []json.RawMessage `json:"commands"`
 }
 
-type versionResponse struct {
-	OK            bool          `json:"ok"`
+// versionManifest is what tools/stamp-version.py produces for the published
+// site: everything the client needs to decide "is there an update?" and to
+// verify the payload it downloads afterwards.
+type versionManifest struct {
 	Version       string        `json:"version"`
+	Sha256        string        `json:"sha256"`
 	PublishedAt   string        `json:"publishedAt,omitempty"`
 	MinAppVersion string        `json:"minAppVersion,omitempty"`
 	ModelCount    int           `json:"modelCount"`
@@ -65,152 +71,117 @@ type versionResponse struct {
 	Changelog     localizedText `json:"changelog"`
 }
 
-type latestResponse struct {
-	OK          bool              `json:"ok"`
-	Version     string            `json:"version"`
-	PublishedAt string            `json:"publishedAt,omitempty"`
-	Models      []json.RawMessage `json:"models"`
-}
-
-type errorEnvelope struct {
-	OK    bool `json:"ok"`
-	Error struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-	} `json:"error"`
-}
-
-// server holds the data directory -- devices.json/meta.json are re-read from
-// disk on every request (rather than cached at startup) so editing either
-// file and just refreshing the app's "Check for updates" is enough to try
-// out a new scenario; this is a mock for manual testing, not a production
-// server, so the extra disk reads are a non-issue.
 type server struct {
 	dataDir string
 }
 
-func (s *server) loadDevices() (devicesDoc, error) {
+// loadDevices returns the raw bytes plus the decoded summary, so devices.json
+// can be served verbatim (its hash has to match what the manifest advertises).
+func (s *server) loadDevices() ([]byte, devicesDoc, error) {
 	var doc devicesDoc
-	data, err := os.ReadFile(filepath.Join(s.dataDir, "devices.json"))
+	raw, err := os.ReadFile(filepath.Join(s.dataDir, "devices.json"))
 	if err != nil {
-		return doc, err
+		return nil, doc, err
 	}
-	if err := json.Unmarshal(data, &doc); err != nil {
-		return doc, err
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, doc, err
 	}
-	return doc, nil
+	return raw, doc, nil
 }
 
 func (s *server) loadMeta() (meta, error) {
 	var m meta
-	data, err := os.ReadFile(filepath.Join(s.dataDir, "meta.json"))
+	raw, err := os.ReadFile(filepath.Join(s.dataDir, "meta.json"))
 	if err != nil {
 		return m, err
 	}
-	if err := json.Unmarshal(data, &m); err != nil {
+	if err := json.Unmarshal(raw, &m); err != nil {
 		return m, err
 	}
 	return m, nil
 }
 
-func writeJSON(w http.ResponseWriter, status int, body []byte) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	_, _ = w.Write(body)
-}
-
-func writeError(w http.ResponseWriter, status int, code, message string) {
-	var env errorEnvelope
-	env.OK = false
-	env.Error.Code = code
-	env.Error.Message = message
-	body, _ := json.Marshal(env)
-	writeJSON(w, status, body)
-}
-
-// handleVersion implements GET /api/device-library/version -- see
-// docs/device-library-update-protocol.md#4.
 func (s *server) handleVersion(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "only GET is supported")
+		http.Error(w, "only GET is supported", http.StatusMethodNotAllowed)
 		return
 	}
 
-	doc, err := s.loadDevices()
+	raw, doc, err := s.loadDevices()
 	if err != nil {
-		log.Printf("GET /version: reading devices.json: %v", err)
-		writeError(w, http.StatusInternalServerError, "DATA_UNAVAILABLE", "could not read device library data")
+		log.Printf("GET /version.json: reading devices.json: %v", err)
+		http.Error(w, "could not read device library data", http.StatusInternalServerError)
 		return
 	}
 	m, err := s.loadMeta()
 	if err != nil {
-		// meta.json is optional -- publishedAt/minAppVersion/changelog just
-		// come back empty rather than the whole endpoint failing.
-		log.Printf("GET /version: reading meta.json: %v (continuing with defaults)", err)
+		// meta.json is optional -- its fields just come back empty.
+		log.Printf("GET /version.json: reading meta.json: %v (continuing with defaults)", err)
 	}
 
+	// Hash what /devices.json will actually send (the compacted form), so the
+	// manifest and the payload can never disagree about whitespace.
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, raw); err != nil {
+		log.Printf("GET /version.json: devices.json is not valid JSON: %v", err)
+		http.Error(w, "device library data is not valid JSON", http.StatusInternalServerError)
+		return
+	}
+	sum := sha256.Sum256(compact.Bytes())
+
 	commandCount := 0
-	for _, raw := range doc.Models {
+	for _, model := range doc.Models {
 		var mc modelForCounting
-		if err := json.Unmarshal(raw, &mc); err == nil {
+		if err := json.Unmarshal(model, &mc); err == nil {
 			commandCount += len(mc.Commands)
 		}
 	}
 
-	resp := versionResponse{
-		OK:            true,
+	manifest := versionManifest{
 		Version:       doc.Version,
+		Sha256:        hex.EncodeToString(sum[:]),
 		PublishedAt:   m.PublishedAt,
 		MinAppVersion: m.MinAppVersion,
 		ModelCount:    len(doc.Models),
 		CommandCount:  commandCount,
 		Changelog:     m.Changelog,
 	}
-	body, err := json.Marshal(resp)
+	body, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "ENCODE_FAILED", err.Error())
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	log.Printf("GET /version -> %s (%s)", resp.Version, r.URL.RawQuery)
-	writeJSON(w, http.StatusOK, body)
+	log.Printf("GET /version.json -> %s (%s...)", manifest.Version, manifest.Sha256[:12])
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(append(body, '\n'))
 }
 
-// handleLatest implements GET /api/device-library/latest -- see
-// docs/device-library-update-protocol.md#5, including the X-Content-SHA256
-// integrity header (hash of the exact response body being sent).
-func (s *server) handleLatest(w http.ResponseWriter, r *http.Request) {
+func (s *server) handleDevices(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "only GET is supported")
+		http.Error(w, "only GET is supported", http.StatusMethodNotAllowed)
 		return
 	}
 
-	doc, err := s.loadDevices()
+	raw, doc, err := s.loadDevices()
 	if err != nil {
-		log.Printf("GET /latest: reading devices.json: %v", err)
-		writeError(w, http.StatusInternalServerError, "DATA_UNAVAILABLE", "could not read device library data")
-		return
-	}
-	m, err := s.loadMeta()
-	if err != nil {
-		log.Printf("GET /latest: reading meta.json: %v (continuing with defaults)", err)
-	}
-
-	resp := latestResponse{
-		OK:          true,
-		Version:     doc.Version,
-		PublishedAt: m.PublishedAt,
-		Models:      doc.Models,
-	}
-	body, err := json.Marshal(resp)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "ENCODE_FAILED", err.Error())
+		log.Printf("GET /devices.json: reading devices.json: %v", err)
+		http.Error(w, "could not read device library data", http.StatusInternalServerError)
 		return
 	}
 
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, raw); err != nil {
+		log.Printf("GET /devices.json: devices.json is not valid JSON: %v", err)
+		http.Error(w, "device library data is not valid JSON", http.StatusInternalServerError)
+		return
+	}
+	body := compact.Bytes()
 	sum := sha256.Sum256(body)
+
+	log.Printf("GET /devices.json -> %s (%d models, %d bytes)", doc.Version, len(doc.Models), len(body))
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("X-Content-SHA256", hex.EncodeToString(sum[:]))
-	log.Printf("GET /latest -> %s (%d models, %s)", resp.Version, len(resp.Models), r.URL.RawQuery)
-	writeJSON(w, http.StatusOK, body)
+	_, _ = w.Write(body)
 }
 
 func main() {
@@ -224,15 +195,13 @@ func main() {
 
 	s := &server{dataDir: *dataDir}
 	mux := http.NewServeMux()
-	// Paths match the real backend (ubibot-appcenter's Laravel routes/api.php,
-	// which registers these under /api/device-library/*) so a .env pointing
-	// at this mock and one pointing at production differ only in host:port,
-	// never in path shape.
-	mux.HandleFunc("/api/device-library/version", s.handleVersion)
-	mux.HandleFunc("/api/device-library/latest", s.handleLatest)
+	// Same paths and file names as the published static site, so a ".env"
+	// pointing here and one pointing at production differ only in host:port.
+	mux.HandleFunc("/version.json", s.handleVersion)
+	mux.HandleFunc("/devices.json", s.handleDevices)
 
 	log.Printf("device-library mock server listening on %s (data dir: %s)", *addr, *dataDir)
-	log.Printf("point the app at it via .env: DEVICE_LIBRARY_API_BASE_URL=http://<this-host>%s/api/device-library", *addr)
+	log.Printf("point the app at it via .env: DEVICE_LIBRARY_API_BASE_URL=http://<this-host>%s", *addr)
 	if err := http.ListenAndServe(*addr, mux); err != nil {
 		log.Fatal(err)
 	}

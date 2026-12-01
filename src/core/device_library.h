@@ -19,7 +19,7 @@ struct LocalizedText {
     QString text() const;
 };
 
-// See docs/device-json-protocol-schema.md. "At" is the original plain-text
+// See device-library/schema/devices.schema.json. "At" is the original plain-text
 // AT-command protocol (WS1/WS1 Pro/GS1-AL4G1RS/SP1 today); "Json" is
 // devices that speak JSON request objects (e.g. {"command":"ReadProduct"}).
 enum class DeviceProtocol { At, Json };
@@ -115,7 +115,7 @@ class DeviceLibrary {
 public:
     bool loadFromResource(const QString &resourcePath = QStringLiteral(":/data/devices.json"));
 
-    // Same schema as loadFromResource() (see docs/device-json-protocol-schema.md
+    // Same schema as loadFromResource() (see device-library/schema/devices.schema.json
     // and, for the network-fetched case, docs/device-library-update-protocol.md)
     // but from raw bytes already in memory rather than a Qt resource path --
     // shared by loadFromResource() itself and by AppController when applying a

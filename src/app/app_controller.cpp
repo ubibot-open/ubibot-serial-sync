@@ -154,9 +154,18 @@ AppController::AppController(QObject *parent) : QObject(parent) {
     const QString lastModel = settings_.lastModelId();
     commandModel_->setModelId(lastModel.isEmpty() ? library_.modelIds().value(0) : lastModel);
 
-    libraryUpdateClient_ =
-        new DeviceLibraryUpdateClient(EnvConfig::instance().value(QStringLiteral("DEVICE_LIBRARY_API_BASE_URL")),
-                                       EnvConfig::instance().value(QStringLiteral("DEVICE_LIBRARY_API_KEY")), this);
+    // The published library is hosted as two static files (see
+    // docs/device-library-update-protocol.md), so its addresses are compiled
+    // in -- a ".env" never ships (see .env.example), and a build whose only
+    // source of truth were that file would have this feature permanently
+    // disabled. A .env value still replaces the whole list, which is the
+    // local-mock / self-hosted path.
+    const QString configuredLibraryBaseUrl =
+        EnvConfig::instance().value(QStringLiteral("DEVICE_LIBRARY_API_BASE_URL"));
+    libraryUpdateClient_ = new DeviceLibraryUpdateClient(
+        configuredLibraryBaseUrl.isEmpty() ? DeviceLibraryUpdateClient::defaultBaseUrls()
+                                           : QStringList{configuredLibraryBaseUrl},
+        EnvConfig::instance().value(QStringLiteral("DEVICE_LIBRARY_API_KEY")), this);
 
     connect(libraryUpdateClient_, &DeviceLibraryUpdateClient::checkFinished, this,
             [this](bool ok, bool updateAvailable, const QString &remoteVersion, const QString &minAppVersion,

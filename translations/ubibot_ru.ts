@@ -159,16 +159,20 @@
 <context>
     <name>DeviceLibraryUpdateClient</name>
     <message>
-        <source>Remote update server not configured (.env).</source>
-        <translation>Удалённый сервер обновлений не настроен (.env).</translation>
+        <source>No update source configured.</source>
+        <translation>Источник обновлений не настроен.</translation>
+    </message>
+    <message>
+        <source>Could not reach the update server: %1</source>
+        <translation>Не удалось связаться с сервером обновлений: %1</translation>
     </message>
     <message>
         <source>Malformed response: %1</source>
         <translation>Некорректный ответ: %1</translation>
     </message>
     <message>
-        <source>Checksum mismatch -- downloaded data may be corrupted.</source>
-        <translation>Несовпадение контрольной суммы — загруженные данные могут быть повреждены.</translation>
+        <source>Checksum mismatch -- the download may be incomplete or stale. Please try again.</source>
+        <translation>Контрольная сумма не совпадает — загрузка неполная или устаревшая. Повторите попытку.</translation>
     </message>
     <message>
         <source>Response has no models[] array.</source>

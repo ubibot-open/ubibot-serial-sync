@@ -1,0 +1,12 @@
+{
+  "version": "lib-2026.08.12",
+  "sha256": "02bd4efaf4d7e313435d39be76fa269291bcd90a0dc23a96a3a248178cc832fb",
+  "publishedAt": "2026-12-01T00:00:00Z",
+  "minAppVersion": "",
+  "modelCount": 1,
+  "commandCount": 3,
+  "changelog": {
+    "zh": "初始发布：WS1 型号与 3 条指令",
+    "en": "Initial release: WS1 model with 3 commands"
+  }
+}

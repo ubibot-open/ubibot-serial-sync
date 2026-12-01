@@ -159,16 +159,20 @@
 <context>
     <name>DeviceLibraryUpdateClient</name>
     <message>
-        <source>Remote update server not configured (.env).</source>
-        <translation>Serveur de mise à jour distant non configuré (.env).</translation>
+        <source>No update source configured.</source>
+        <translation>Aucune source de mise à jour configurée.</translation>
+    </message>
+    <message>
+        <source>Could not reach the update server: %1</source>
+        <translation>Impossible de joindre le serveur de mise à jour : %1</translation>
     </message>
     <message>
         <source>Malformed response: %1</source>
         <translation>Réponse mal formée : %1</translation>
     </message>
     <message>
-        <source>Checksum mismatch -- downloaded data may be corrupted.</source>
-        <translation>Somme de contrôle incorrecte : les données téléchargées sont peut-être corrompues.</translation>
+        <source>Checksum mismatch -- the download may be incomplete or stale. Please try again.</source>
+        <translation>Somme de contrôle incorrecte — le téléchargement est peut-être incomplet ou obsolète. Réessayez.</translation>
     </message>
     <message>
         <source>Response has no models[] array.</source>

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ubibot-open.github.io/device-library/schema/devices.schema.json",
+  "title": "UbiBot device command library",
+  "description": "The {version, models[]} document the desktop app loads. Structure is read by src/core/device_library.cpp in ubibot-open/ubibot-serial-sync.",
+  "type": "object",
+  "required": ["version", "models"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^lib-[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}(\\.[0-9]+)?$",
+      "description": "Sorts correctly as plain text; the app compares it by equality, not by order."
+    },
+    "models": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/model" }
+    }
+  },
+  "$defs": {
+    "localized": {
+      "type": "object",
+      "required": ["zh", "en"],
+      "additionalProperties": false,
+      "properties": {
+        "zh": { "type": "string" },
+        "en": { "type": "string" }
+      },
+      "description": "Every text field is a zh/en pair; other interface languages fall back to en."
+    },
+    "serial": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "baudRate": { "type": "integer", "minimum": 50 },
+        "dataBits": { "type": "integer", "enum": [5, 6, 7, 8] },
+        "parity": { "type": "string", "enum": ["None", "Even", "Odd"] },
+        "stopBits": { "type": "number", "enum": [1, 1.5, 2] },
+        "flowControl": { "type": "string", "enum": ["None", "Hardware", "Software"] }
+      },
+      "description": "Values are the exact strings device_library.cpp parses; anything else silently falls back to the default, which is why they are constrained here."
+    },
+    "param": {
+      "type": "object",
+      "required": ["key", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "label": { "$ref": "#/$defs/localized" },
+        "hint": { "type": "string" },
+        "default": { "type": "string" }
+      }
+    },
+    "command": {
+      "type": "object",
+      "required": ["id", "group", "name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "group": { "$ref": "#/$defs/localized" },
+        "name": { "$ref": "#/$defs/localized" },
+        "type": { "type": "string", "enum": ["query", "set", "action"] },
+        "needsInput": { "type": "boolean" },
+        "payloadBase64": {
+          "type": "string",
+          "description": "JSON-protocol commands: the request object, base64-encoded. Decoded as UTF-8 by the app."
+        },
+        "cmd": {
+          "type": "string",
+          "description": "AT-protocol commands: the template, with {param} placeholders substituted at send time."
+        },
+        "params": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/param" }
+        }
+      },
+      "oneOf": [
+        { "required": ["payloadBase64"] },
+        { "required": ["cmd"] }
+      ]
+    },
+    "model": {
+      "type": "object",
+      "required": ["id", "protocol", "commands"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "protocol": { "type": "string", "enum": ["json", "at"] },
+        "name": { "$ref": "#/$defs/localized" },
+        "description": { "$ref": "#/$defs/localized" },
+        "serial": { "$ref": "#/$defs/serial" },
+        "commands": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/command" }
+        }
+      }
+    }
+  }
+}
