@@ -41,10 +41,22 @@ installer checks the same thing up front. The packages carry the MSVC
 runtime (`msvcp140*.dll`, `vcruntime140*.dll`) next to the `.exe`, so
 installing the Visual C++ redistributable separately is not required.
 
-Neither the Windows `.exe` nor the macOS `.app`/`.dmg` is code-signed, so first
-run triggers a stock "unknown publisher" warning from SmartScreen/Gatekeeper
-— click through it (or right-click → Open on macOS) same as any other
-unsigned open-source binary.
+The Windows `.exe` and the macOS `.app`/`.dmg` have no Developer ID
+signature, so first run triggers a stock "unknown publisher" warning from
+SmartScreen/Gatekeeper — click through it (or right-click → Open on macOS),
+same as any other unsigned open-source binary. The macOS bundle is re-signed
+ad-hoc after deployment so its signature is self-consistent (without that,
+macOS refuses it as "damaged and can't be opened"); ad-hoc signing is not a
+Developer ID signature and does not silence Gatekeeper.
+
+macOS builds require **macOS 13 or later** (the floor of the Qt version used
+for the release builds).
+
+If an older release shows "app is damaged and can't be opened", its bundle
+signature was invalidated during packaging; copy the `.app` out of the dmg
+and run `codesign --force --deep --sign - UbiBotSerialAssistant.app` to
+repair it locally (plus `xattr -cr UbiBotSerialAssistant.app` if Gatekeeper
+then complains about an unidentified developer).
 
 **Building from source is not required to use this app** — see
 [BUILD.md](BUILD.md) only if you want to build it yourself, extend it, or
