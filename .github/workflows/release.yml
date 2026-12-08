@@ -273,8 +273,13 @@ jobs:
       # mac's default CMake generator (Unix Makefiles, or Ninja if present)
       # is single-config, unlike Windows' VS generator above -- hence
       # -DCMAKE_BUILD_TYPE here instead of a --config build flag.
+      #
+      # Without an explicit deployment target, Xcode stamps the *runner's*
+      # SDK version into LC_BUILD_VERSION (minos 26.0 on macos-latest), so
+      # the app refuses to start on anything older even though Qt 6.10.3
+      # itself only needs macOS 13. Pin it to Qt's own floor instead.
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }}" -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
 
       - name: Build
         run: cmake --build build
@@ -285,13 +290,33 @@ jobs:
       # macdeployqt is Qt's own official mac deployment tool (ships with
       # every Qt install, same idea as windeployqt) -- it bundles Qt's
       # frameworks/plugins into the .app produced by the MACOSX_BUNDLE flag
-      # in CMakeLists.txt's qt_add_executable() call, and -dmg additionally
-      # wraps the result in a compressed, distributable disk image.
+      # in CMakeLists.txt's qt_add_executable() call.
       - name: Package (macdeployqt)
+        shell: bash
+        run: macdeployqt "build/${{ env.APP_NAME }}.app"
+
+      # The linker ad-hoc signs every arm64 executable it produces. After
+      # macdeployqt has copied frameworks/plugins into the bundle, that
+      # signature no longer covers the app's resources, and macOS refuses
+      # to launch it with "code has no resources but signature indicates
+      # they must be present" -- Finder reports the even more misleading
+      # "app is damaged and can't be opened". Re-signing the *whole* bundle
+      # ad-hoc after deployment makes its signature self-consistent again;
+      # it is still not a Developer ID signature, so Gatekeeper's ordinary
+      # "unidentified developer" warning remains (see README.md).
+      - name: Re-sign app bundle (ad-hoc)
+        shell: bash
+        run: |
+          codesign --force --deep --sign - "build/${{ env.APP_NAME }}.app"
+          codesign --verify --deep --strict --verbose=2 "build/${{ env.APP_NAME }}.app"
+
+      # Create the disk image only after signing -- macdeployqt -dmg here
+      # would run after the signing step and invalidate its result again.
+      - name: Create dmg
         id: pkg
         shell: bash
         run: |
-          macdeployqt "build/${{ env.APP_NAME }}.app" -dmg
+          hdiutil create -volname "${{ env.APP_NAME }}" -srcfolder "build/${{ env.APP_NAME }}.app" -ov -format UDZO "build/${{ env.APP_NAME }}.dmg"
           dmgName="${{ env.APP_NAME }}-${{ needs.prepare.outputs.version }}-macos.dmg"
           latestDmgName="${{ env.APP_NAME }}-macos.dmg"
           mv "build/${{ env.APP_NAME }}.dmg" "$dmgName"
