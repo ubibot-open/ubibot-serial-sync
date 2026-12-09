@@ -45,7 +45,12 @@ instead of shipping silently.
 
 ## GitHub configuration
 
-Repository → Settings → Secrets and variables → Actions:
+Repository → Settings → Secrets and variables → Actions. The three
+variables live on the `sign` environment (Settings → Environments → sign),
+which the `build-windows` job declares as `environment: sign`; repository
+level variables would work too, an environment just keeps release-signing
+configuration out of unrelated workflows. The secrets can stay at repository
+level:
 
 | Kind | Name | Value |
 |---|---|---|
