@@ -156,7 +156,12 @@ void DeviceLibraryUpdateClient::checkForUpdate(const QString &currentVersion) {
             // hash comes from.
             pendingSha256_ = obj.value(QStringLiteral("sha256")).toString();
 
-            const bool updateAvailable = !remoteVersion.isEmpty() && remoteVersion != currentVersion;
+            // Only a *higher* remote version is an update. The documented
+            // lib-YYYY.MM.DD[.N] form sorts correctly as plain text, but a
+            // plain != would also offer a downgrade when the published
+            // library is older than the loaded one (a rolled-back CDN, a
+            // build that shipped a newer bundled library, a fork...).
+            const bool updateAvailable = !remoteVersion.isEmpty() && remoteVersion > currentVersion;
             emit checkFinished(true, updateAvailable, remoteVersion, minAppVersion, message, QString());
         });
 }

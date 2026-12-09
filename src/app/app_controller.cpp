@@ -151,8 +151,15 @@ AppController::AppController(QObject *parent) : QObject(parent) {
         emit currentModelChanged();  // the model description is localized text
     });
 
+    // A saved model id can outlive the library that defined it -- the library
+    // is updatable, and a cached/bundled generation may no longer contain that
+    // model. DeviceLibrary::model() falls back to the first model for an
+    // unknown id, so passing the stale id through would leave the model picker
+    // with no matching row while the command list silently showed the first
+    // model's commands. Validate against the ids this library actually has.
     const QString lastModel = settings_.lastModelId();
-    commandModel_->setModelId(lastModel.isEmpty() ? library_.modelIds().value(0) : lastModel);
+    const QStringList modelIds = library_.modelIds();
+    commandModel_->setModelId(modelIds.contains(lastModel) ? lastModel : modelIds.value(0));
 
     // The published library is hosted as two static files (see
     // docs/device-library-update-protocol.md), so its addresses are compiled

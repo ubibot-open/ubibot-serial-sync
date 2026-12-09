@@ -45,9 +45,11 @@ public:
 
     // GET {base}/version.json. currentVersion is compared against the
     // manifest's own "version" as plain strings (the documented
-    // lib-YYYY.MM.DD[.N] format sorts correctly as text) to decide
-    // updateAvailable. Also remembers the manifest's "sha256", which
-    // fetchLatest() then verifies the payload against.
+    // lib-YYYY.MM.DD[.N] format sorts correctly as text); updateAvailable is
+    // true only when the remote one sorts higher, so an older published
+    // library is never offered as an "update". Also remembers the
+    // manifest's "sha256", which fetchLatest() then verifies the payload
+    // against.
     void checkForUpdate(const QString &currentVersion);
 
     // GET {base}/devices.json. Verifies the body against the manifest's
