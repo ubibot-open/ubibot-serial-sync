@@ -77,7 +77,7 @@ Small on purpose: checking for an update should not download the library.
 
 | Field | Used by the client as |
 |---|---|
-| `version` | compared with the loaded library's version; any difference means "an update exists" |
+| `version` | compared with the loaded library's version; a newer one means "an update exists" (an older published version is never offered, so a rollback can't downgrade the app) |
 | `sha256` | lowercase hex SHA-256 of the exact bytes of `devices.json`; verified before the payload is applied |
 | `minAppVersion` | if non-empty and newer than the running app, the update is reported but not offered (the app would not understand the data) |
 | `changelog` | shown in the update dialog, `zh` for Chinese UI, `en` otherwise |
@@ -128,8 +128,8 @@ copy in the data repository — is the machine-checked form of all of the above.
 
 1. **Check** (`AppController::checkForLibraryUpdate`, from Settings → Check
    for updates): `GET {base}/version.json`. Any of the base URLs, in order.
-2. **Compare**: different `version` (and `minAppVersion` satisfied) → offer
-   "Download and apply".
+2. **Compare**: a `version` that sorts higher than the loaded one (and
+   `minAppVersion` satisfied) → offer "Download and apply".
 3. **Download** (`downloadLibraryUpdate`): `GET {base}/devices.json`.
 4. **Verify**: SHA-256 of the body must equal the manifest's `sha256` (a
    self-hosted server may instead send `X-Content-SHA256`; when neither is
