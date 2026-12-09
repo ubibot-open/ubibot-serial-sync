@@ -110,9 +110,12 @@ there.
   requests/hour per IP); no token is embedded, because anything shipped in the
   binary can be extracted. The once-a-day throttle keeps normal use far inside
   that budget, and a manual check is one request.
-- **Unsigned builds.** The packages are not code-signed, so the first launch
-  after an update still triggers SmartScreen. That is a release-signing
-  problem, not an update-logic one.
+- **SmartScreen reputation.** Windows packages are signed with Azure
+  Artifact Signing when the release workflow has the Azure credentials (see
+  [windows-code-signing.md](windows-code-signing.md)); reputation still
+  builds over time, so an early release can warn on first launch. macOS
+  builds remain unsigned. That is a release-signing concern, not an
+  update-logic one.
 - **No forced updates.** GitHub Releases have no "force" flag, so every update
   can be dismissed with "Later". If forced updates are ever needed, a tag
   convention or a marker line in the release body would be the place to add

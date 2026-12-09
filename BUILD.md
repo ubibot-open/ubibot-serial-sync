@@ -259,19 +259,23 @@ plain workflow artifact, but the final `publish` job is skipped entirely
 
 **Known caveats**, none of which block a release, but worth knowing about:
 
-- **Neither the Windows .exe nor the macOS .app/.dmg has a Developer ID
-  signature** (no certificate/Apple Developer account wired into this
-  workflow) — Windows SmartScreen and macOS Gatekeeper will both warn
-  first-run users that the app is from an "unknown publisher"/"unidentified
-  developer". Users click through ("More info → Run anyway" / right-click
-  → Open, or `xattr -cr UbiBotSerialAssistant.app` on macOS) same as any
-  other unsigned open-source binary. The macOS bundle *is* re-signed ad-hoc
-  after `macdeployqt` (and the signature verified before making the .dmg):
-  without this, copying Qt frameworks into the already linker-signed bundle
-  invalidates its signature and Finder refuses to launch it with "app is
-  damaged and can't be opened". Ad-hoc signing makes the bundle structurally
-  valid but is still not a Developer ID/notarized signature, so the
-  Gatekeeper warning remains by design.
+- **Windows signing depends on Azure credentials being configured.** The
+  app `.exe` and the Inno Setup installer are signed with Azure Artifact
+  Signing when the repository secrets/variables exist (see
+  [docs/windows-code-signing.md](docs/windows-code-signing.md)); without
+  them the workflow warns and ships unsigned packages, and SmartScreen
+  shows the "unknown publisher" prompt. Even signed, SmartScreen reputation
+  builds up over time. **The macOS .app/.dmg still has no Developer ID
+  signature** (no Apple Developer account wired into this workflow), so
+  Gatekeeper warns first-run users that the app is from an "unidentified
+  developer" — right-click → Open, or
+  `xattr -cr UbiBotSerialAssistant.app`. The macOS bundle *is* re-signed
+  ad-hoc after `macdeployqt` (and the signature verified before making the
+  .dmg): without this, copying Qt frameworks into the already linker-signed
+  bundle invalidates its signature and Finder refuses to launch it with
+  "app is damaged and can't be opened". Ad-hoc signing makes the bundle
+  structurally valid but is still not a Developer ID/notarized signature,
+  so the Gatekeeper warning remains by design.
 - **macOS 13 is the minimum** — the configure step pins
   `CMAKE_OSX_DEPLOYMENT_TARGET=13.0` to match Qt 6.10.3's own minimum. Left
   implicit, Xcode stamps the runner's SDK version into the app (26.0 on
