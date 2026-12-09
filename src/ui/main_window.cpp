@@ -59,6 +59,16 @@ MainWindow::MainWindow(AppController *controller, QWidget *parent) : MainWindowB
     // closing windows, so the geometry would silently stop being remembered.
     connect(qApp, &QCoreApplication::aboutToQuit, this, &MainWindow::saveWindowGeometry);
     retranslateUi();
+
+#ifdef Q_OS_MAC
+    // macOS reports the native title bar as a "safe area" inset, and windows respect it by
+    // default (Qt::WA_ContentsMarginsRespectsSafeArea): the layout then starts 32px down, below
+    // the native title bar strip. This window is frameless with a full-size content view
+    // (QWindowKit) and QLight draws its own title bar at the very top, under the native traffic
+    // lights, so the inset is wrong here: it shifts the whole UI down and moves the title bar
+    // out of the region QWindowKit treats as draggable (the strip users actually grab).
+    setAttribute(Qt::WA_ContentsMarginsRespectsSafeArea, false);
+#endif
 }
 
 void MainWindow::changeEvent(QEvent *e) {
