@@ -99,6 +99,10 @@ jobs:
   build-windows:
     needs: prepare
     runs-on: windows-latest
+    # The Azure signing values live as variables on this environment
+    # (Settings -> Environments -> sign): a job only sees an environment's
+    # variables/secrets when it declares that environment here.
+    environment: sign
     env:
       # A step's `if:` cannot read `secrets` directly, but it can read `env`,
       # so "are the Azure signing credentials configured?" is resolved once
