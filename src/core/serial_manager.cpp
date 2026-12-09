@@ -22,6 +22,21 @@ QVector<SerialManager::PortInfo> SerialManager::availablePorts() {
     const auto ports = QSerialPortInfo::availablePorts();
     result.reserve(ports.size());
     for (const QSerialPortInfo &info : ports) {
+#ifdef Q_OS_MACOS
+        // macOS lists every serial device twice: tty.* (dial-in) and cu.*
+        // (callout). Opening tty.* can block until the line asserts carrier
+        // detect, and every real device has a cu.* counterpart, so serial
+        // tools conventionally offer only cu.* -- drop the tty.* duplicates.
+        if (info.portName().startsWith(QLatin1String("tty."))) continue;
+
+        // Pseudo ports that exist on every Mac with no hardware behind them
+        // (the kernel debug console, the Bluetooth serial profile's
+        // placeholder, ...). A real port has a USB identity or at least a
+        // driver-provided description; these have neither.
+        if (!info.hasVendorIdentifier() && !info.hasProductIdentifier() &&
+            info.description().isEmpty())
+            continue;
+#endif
         PortInfo pi;
         pi.portName = info.portName();
         pi.description = info.description();
