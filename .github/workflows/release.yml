@@ -7,9 +7,11 @@ name: Release
 # deployment tool, so it uses the de facto standard third-party
 # linuxdeployqt (https://github.com/probonopd/linuxdeployqt) to produce a
 # self-contained AppImage. See README.md's "Publishing a release build via
-# GitHub Actions" section for the known caveats on each platform (mainly:
-# neither the Windows .exe nor the macOS .app/.dmg here are code-signed, so
-# both trigger a first-run OS warning users have to click through).
+# GitHub Actions" section for the known caveats on each platform. The Windows
+# app .exe and the Inno Setup installer are signed with Azure Artifact Signing
+# (formerly Trusted Signing) when the Azure credentials are configured -- see
+# docs/windows-code-signing.md; the macOS .app/.dmg is still unsigned, so it
+# keeps its first-run Gatekeeper warning.
 #
 # Two ways to run this:
 #   1. Push a tag like "v0.2.3.0" (the "v" plus CMakeLists.txt's exact
@@ -97,6 +99,13 @@ jobs:
   build-windows:
     needs: prepare
     runs-on: windows-latest
+    env:
+      # A step's `if:` cannot read `secrets` directly, but it can read `env`,
+      # so "are the Azure signing credentials configured?" is resolved once
+      # here: signing runs on the main repository (where the secrets exist)
+      # and is skipped -- with a warning -- in forks or test runs without
+      # them, so those still produce (unsigned) packages.
+      SIGNING_ENABLED: ${{ secrets.AZURE_CLIENT_SECRET != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -193,6 +202,33 @@ jobs:
           Write-Output "Minimum (subsystem) Windows version: $major.$minor"
           if ($major -lt 10) { throw "Exe declares minimum Windows $major.$minor, expected 10.0" }
 
+      # Azure Artifact Signing (formerly Trusted Signing), see
+      # docs/windows-code-signing.md. The app exe is signed here, before it is
+      # packaged, so the exact same signed binary ends up inside both the
+      # portable .zip and the installer. When the Azure credentials aren't
+      # configured the signing steps are skipped and the warning step below
+      # says the packages will be unsigned.
+      - name: Warn when signing is skipped
+        if: env.SIGNING_ENABLED != 'true'
+        shell: pwsh
+        run: Write-Output "::warning::Azure signing is not configured (AZURE_CLIENT_SECRET missing) -- Windows packages will be UNSIGNED."
+
+      - name: Sign application exe (Azure Artifact Signing)
+        if: env.SIGNING_ENABLED == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_CERT_PROFILE }}
+          files: |
+            ${{ github.workspace }}\deploy\${{ env.APP_NAME }}\${{ env.APP_NAME }}.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
       # The installer is what end users are pointed at; the .zip below stays
       # for portable use AND is what the in-app self-updater downloads (see
       # docs/app-self-update.md) -- both are built from the same deploy
@@ -222,9 +258,44 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
           if (-not (Test-Path "$setupName.exe")) { throw "Expected $setupName.exe was not created" }
 
-          # Same versioned + fixed-name pair as the zips below, so GitHub's
-          # /releases/latest/download/<name> link works for the installer too.
-          Copy-Item "$setupName.exe" "${{ env.APP_NAME }}-windows-x64-setup.exe"
+      - name: Sign installer (Azure Artifact Signing)
+        if: env.SIGNING_ENABLED == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_CERT_PROFILE }}
+          files: |
+            ${{ github.workspace }}\${{ env.APP_NAME }}-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      # Same versioned + fixed-name pair as the zips below, so GitHub's
+      # /releases/latest/download/<name> link works for the installer too.
+      # Copied only *after* signing, so the stable-name file is the signed
+      # one rather than a pre-signature duplicate.
+      - name: Copy installer to the stable download name
+        shell: pwsh
+        run: Copy-Item "${{ env.APP_NAME }}-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe" "${{ env.APP_NAME }}-windows-x64-setup.exe"
+
+      - name: Verify Authenticode signatures
+        if: env.SIGNING_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          $files = @(
+            "deploy\${{ env.APP_NAME }}\${{ env.APP_NAME }}.exe",
+            "${{ env.APP_NAME }}-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe",
+            "${{ env.APP_NAME }}-windows-x64-setup.exe"
+          )
+          foreach ($file in $files) {
+            $sig = Get-AuthenticodeSignature $file
+            Write-Output "$file -> $($sig.Status) / $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne 'Valid') { throw "Signature verification failed for $file ($($sig.Status))" }
+          }
 
       # Two zips of the identical contents, not one -- see "Stable download
       # link" in README.md. $zipName carries the version in its name (kept

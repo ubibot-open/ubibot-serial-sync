@@ -41,13 +41,18 @@ installer checks the same thing up front. The packages carry the MSVC
 runtime (`msvcp140*.dll`, `vcruntime140*.dll`) next to the `.exe`, so
 installing the Visual C++ redistributable separately is not required.
 
-The Windows `.exe` and the macOS `.app`/`.dmg` have no Developer ID
-signature, so first run triggers a stock "unknown publisher" warning from
-SmartScreen/Gatekeeper — click through it (or right-click → Open on macOS),
-same as any other unsigned open-source binary. The macOS bundle is re-signed
-ad-hoc after deployment so its signature is self-consistent (without that,
-macOS refuses it as "damaged and can't be opened"); ad-hoc signing is not a
-Developer ID signature and does not silence Gatekeeper.
+The Windows app `.exe` and the installer are signed with Azure Artifact
+Signing (see [docs/windows-code-signing.md](docs/windows-code-signing.md)),
+so Windows shows a verified publisher rather than "unknown publisher".
+SmartScreen reputation still builds up over time, so an early release can
+still show the "Windows protected your PC" prompt. The macOS `.app`/`.dmg`
+has no Developer ID signature, so first run triggers Gatekeeper's stock
+"unidentified developer" warning — right-click → Open (or
+`xattr -cr UbiBotSerialAssistant.app`), same as any other unsigned
+open-source binary. The macOS bundle is re-signed ad-hoc after deployment so
+its signature is self-consistent (without that, macOS refuses it as
+"damaged and can't be opened"); ad-hoc signing is not a Developer ID
+signature and does not silence Gatekeeper.
 
 macOS builds require **macOS 13 or later** (the floor of the Qt version used
 for the release builds).
