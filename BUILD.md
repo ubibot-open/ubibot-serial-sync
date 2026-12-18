@@ -259,14 +259,12 @@ plain workflow artifact, but the final `publish` job is skipped entirely
 
 **Known caveats**, none of which block a release, but worth knowing about:
 
-- **Windows signing depends on Azure credentials being configured.** The
-  app `.exe` and the Inno Setup installer are signed with Azure Artifact
-  Signing when the repository secrets/variables exist (see
-  [docs/windows-code-signing.md](docs/windows-code-signing.md)); without
-  them the workflow warns and ships unsigned packages, and SmartScreen
-  shows the "unknown publisher" prompt. Even signed, SmartScreen reputation
-  builds up over time. **The macOS .app/.dmg still has no Developer ID
-  signature** (no Apple Developer account wired into this workflow), so
+- **Windows signing depends on signing credentials being configured.** The
+  app `.exe` and the Inno Setup installer are code-signed when the
+  repository's signing credentials exist; without them the workflow warns
+  and ships unsigned packages, and SmartScreen shows the "unknown publisher"
+  prompt. Even signed, SmartScreen reputation builds up over time. **The
+  macOS .app/.dmg still has no Developer ID signature** (no Apple Developer account wired into this workflow), so
   Gatekeeper warns first-run users that the app is from an "unidentified
   developer" — right-click → Open, or
   `xattr -cr UbiBotSerialAssistant.app`. The macOS bundle *is* re-signed

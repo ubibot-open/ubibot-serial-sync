@@ -71,26 +71,9 @@ tools/validate.py             schema + cross-file consistency checks (CI)
    `devices.json` attached — that release is what URL 2 above resolves to.
    Pushing the same version again just replaces those two assets.
 
-   The publish job asks for `contents: write` itself; if the organisation
-   restricts the default `GITHUB_TOKEN` (Settings → Actions → General →
-   Workflow permissions), that block is not enough and the job fails with a
-   403 — allow write access there, or switch Workflow permissions to
-   "Read and write".
-
 Bumping the version *after* stamping leaves the manifest stale; `validate.py`
 fails on that, on a hash mismatch, and on the usual data mistakes (duplicate
 ids, a JSON command without a payload, a `payloadBase64` that isn't UTF-8).
-
-## Adding another host (China-friendly)
-
-The app tries its compiled-in URLs in order, so a Gitee mirror or an own
-CDN/object storage can be prepended in
-`DeviceLibraryUpdateClient::defaultBaseUrls()`
-(`src/core/device_library_update_client.cpp` in the app repository) — one
-line, no protocol change. A Gitee copy of this repository is reachable as
-`https://gitee.com/<owner>/<repo>/raw/<branch>` with the same two file names,
-which is worth doing if `raw.githubusercontent.com` proves unreliable for your
-users (it was unreachable from at least one network we tested from).
 
 ## Trying a change before publishing
 

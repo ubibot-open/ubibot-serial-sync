@@ -33,15 +33,11 @@ bool isCh340DriverInstalled();
 // Where DriverHintDialog's "Download driver" button should send the
 // user -- a real, hardcoded-per-platform URL (Windows and macOS each have
 // their own download page), not read from .env: unlike the device-library/
-// software-update server URLs (which genuinely differ per deployment and
-// so *need* to be runtime-configurable), these are just two fixed public
-// download links. Hardcoding them means they're compiled straight into the
-// binary and are there in a GitHub Actions-built release exactly the same
-// as in a local dev build -- a .env-based value would have silently been
-// empty in any shipped build, since .env is deliberately never committed
-// (see .gitignore) and CI never creates one. Empty on any platform other
-// than Windows/macOS (Linux never reaches DriverHintDialog at all, see
-// isCh340DriverInstalled() above).
+// software-update server URLs, these are just two fixed public download
+// links. Hardcoding them means they are compiled straight into the binary
+// rather than depending on a local .env that is deliberately never committed
+// (see .gitignore). Empty on any platform other than Windows/macOS (Linux
+// never reaches DriverHintDialog at all, see isCh340DriverInstalled() above).
 QString downloadUrl();
 
 // One row of DriverListDialog's own driver list (Help menu -> "Driver

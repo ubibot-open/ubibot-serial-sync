@@ -110,9 +110,8 @@ there.
   requests/hour per IP); no token is embedded, because anything shipped in the
   binary can be extracted. The once-a-day throttle keeps normal use far inside
   that budget, and a manual check is one request.
-- **SmartScreen reputation.** Windows packages are signed with Azure
-  Artifact Signing when the release workflow has the Azure credentials (see
-  [windows-code-signing.md](windows-code-signing.md)); reputation still
+- **SmartScreen reputation.** Windows packages are code-signed when the
+  release workflow has signing credentials configured; reputation still
   builds over time, so an early release can warn on first launch. macOS
   builds remain unsigned. That is a release-signing concern, not an
   update-logic one.
