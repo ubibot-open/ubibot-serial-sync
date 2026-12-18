@@ -14,9 +14,8 @@ const EnvConfig &EnvConfig::instance() {
 }
 
 EnvConfig::EnvConfig() {
-    // Production/deploy layout: ".env" sits next to the .exe, copied there by
-    // the release/packaging step (not by this build) -- see
-    // docs/device-library-update-protocol.md#2.
+    // Next to the executable (the installed layout) -- see
+    // docs/device-library-update-protocol.md for the lookup order.
     loadFile(QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral(".env")));
     // Dev convenience: running straight out of the build tree with a ".env"
     // dropped into the current working directory. Loaded second so it wins
@@ -28,7 +27,7 @@ EnvConfig::EnvConfig() {
     // working directory is the build dir, not the source dir). Loaded last
     // so it wins when more than one exists. APP_SOURCE_DIR is only ever this
     // machine's own checkout path (see CMakeLists.txt) -- on another
-    // machine/a real deploy it simply won't exist and this is a no-op.
+    // machine or an installed build it simply won't exist and this is a no-op.
     loadFile(QDir(QStringLiteral(APP_SOURCE_DIR)).filePath(QStringLiteral(".env")));
 #endif
 }

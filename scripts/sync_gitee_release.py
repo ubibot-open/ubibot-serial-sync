@@ -3,20 +3,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 """Mirror a GitHub Release (and its assets) to a Gitee release.
 
-Gitee's free plan has no hosted CI, so the packages are built once on GitHub
-Actions and copied to Gitee afterwards. This script is used by
-
-  * .github/workflows/release.yml    -- automatically, after every v* tag's
-                                        GitHub Release is published, and
-  * .github/workflows/sync-gitee.yml -- manually, to backfill a release that
-                                        was published before this existed.
-
-It only creates/updates a *release* and uploads its assets. It never pushes
-code or tags to the Gitee repository: that repository is a separately
-maintained Chinese edition (different commits and a Chinese README), so
-touching its branches from here would be destructive. See
-docs/gitee-release-mirror.md.
-
 Usage
 -----
     # Mirror the latest GitHub release (downloads its assets itself):
@@ -39,8 +25,7 @@ Usage
 Environment
 -----------
     GITEE_TOKEN   Required unless --dry-run. A Gitee personal access token
-                  (设置 -> 私人令牌) for an account that can write to the
-                  target repository. The "projects" scope is enough.
+                  for an account that can write to the target repository.
     GITHUB_TOKEN  Optional. Avoids GitHub's 60 requests/hour unauthenticated
                   API limit; the release assets themselves are public and are
                   downloaded without it.
@@ -377,8 +362,7 @@ def run(args):
     github_token = os.environ.get("GITHUB_TOKEN", "")
 
     if not args.dry_run and not token:
-        raise SyncError("GITEE_TOKEN is not set (or pass --gitee-token). "
-                        "See docs/gitee-release-mirror.md.")
+        raise SyncError("GITEE_TOKEN is not set (or pass --gitee-token).")
 
     github_release = get_github_release(args.github_owner, args.github_repo,
                                         args.tag, github_token)

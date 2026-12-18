@@ -12,8 +12,8 @@
 // shouldn't require a rebuild to change. See
 // docs/device-library-update-protocol.md for the full picture.
 //
-// Looked up in, in order: next to the running executable (the production/
-// deploy layout), the current working directory (dev convenience when
+// Looked up in, in order: next to the running executable (the installed
+// layout), the current working directory (dev convenience when
 // running straight out of the build tree), then this checkout's own source
 // root (APP_SOURCE_DIR, a compile-time define from CMakeLists.txt) -- the
 // last one exists so a ".env" left at the repo root is still found when

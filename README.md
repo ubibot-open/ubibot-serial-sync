@@ -41,9 +41,8 @@ installer checks the same thing up front. The packages carry the MSVC
 runtime (`msvcp140*.dll`, `vcruntime140*.dll`) next to the `.exe`, so
 installing the Visual C++ redistributable separately is not required.
 
-The Windows app `.exe` and the installer are signed with Azure Artifact
-Signing (see [docs/windows-code-signing.md](docs/windows-code-signing.md)),
-so Windows shows a verified publisher rather than "unknown publisher".
+When release builds of the Windows app `.exe` and installer are code-signed,
+Windows shows a verified publisher rather than "unknown publisher".
 SmartScreen reputation still builds up over time, so an early release can
 still show the "Windows protected your PC" prompt. The macOS `.app`/`.dmg`
 has no Developer ID signature, so first run triggers Gatekeeper's stock
