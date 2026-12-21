@@ -236,13 +236,17 @@ of them onto one Release once every build has finished:
 |---|---|---|---|---|
 | Windows | `windows-latest` (MSVC 2022) | Qt 6.10.3 | `windeployqt` + [Inno Setup](#windows-installer-inno-setup) | `.zip` (a folder of the .exe + its Qt DLLs, per [Releasing a Windows build](#releasing-a-windows-build-mingw) above) **and** a `-setup.exe` installer |
 | macOS | `macos-latest` | Qt 6.10.3 | `macdeployqt -dmg` | `.dmg` |
-| Linux | `ubuntu-22.04` | Qt 6.10.3 | [linuxdeployqt](https://github.com/probonopd/linuxdeployqt) | `.AppImage` (self-contained, no install needed — `chmod +x`, run) |
+| Linux | `ubuntu-22.04` | Qt 6.9.3 | [linuxdeployqt](https://github.com/probonopd/linuxdeployqt) | `.AppImage` (self-contained, no install needed — `chmod +x`, run) |
 
 (Qt 6.10.3, not the 6.11.1 the manual Windows process above was verified
-against, on all three platforms for the same reason: see the workflow's own
+against, on Windows and macOS for the same reason: see the workflow's own
 `QT_VERSION` comment — aqtinstall, which `jurplel/install-qt-action` uses to
 fetch Qt, doesn't yet support Qt's restructured download layout for the
-whole 6.11.x line, on any platform.)
+whole 6.11.x line, on any platform. Linux is pinned to 6.9.3 for CPU
+compatibility: official Qt 6.10+ Linux binaries are built on RHEL 9 and
+require x86-64-v2 — SSSE3/SSE4.1/SSE4.2/POPCNT — so they abort at startup
+with "Incompatible processor" on older x86-64 CPUs; Qt 6.9.3 is the newest
+official Linux build made on RHEL 8.10, i.e. the plain x86-64 baseline.)
 
 Each platform job attaches two identical copies of its package to the
 Release — one with the version baked into the filename (kept forever, one
@@ -282,6 +286,10 @@ plain workflow artifact, but the final `publish` job is skipped entirely
   ship it; some newer/minimal ones don't) — if double-clicking or running it
   does nothing, `./UbiBotSerialAssistant-*.AppImage --appimage-extract-and-run`
   works everywhere regardless of FUSE.
+- **The Linux AppImage is pinned to Qt 6.9.3** (see the CPU note above).
+  Do not move Linux to Qt 6.10+ unless the resulting `libQt6Core.so.6` is
+  verified to run on an x86-64-v1 CPU; the official build aborts on CPUs
+  without SSSE3/SSE4.1/SSE4.2/POPCNT. Windows and macOS remain on 6.10.3.
 - **The macOS and Linux packaging steps are less battle-tested than the
   Windows one** — the Windows workflow has actually been run successfully;
   macdeployqt/linuxdeployqt's exact CLI behavior here was verified against

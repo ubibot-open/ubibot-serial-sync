@@ -413,6 +413,16 @@ jobs:
     # builds conventionally target the oldest still-supported base they
     # reasonably can for the widest reach.
     runs-on: ubuntu-22.04
+    env:
+      # Qt's official Linux binaries changed CPU baseline with 6.10: 6.10+
+      # is built on RHEL 9, whose toolchain targets x86-64-v2, so the app
+      # aborts at startup with "Incompatible processor. This Qt build
+      # requires the following features: ssse3 sse4.1 sse4.2" on older
+      # x86-64 CPUs (and on VMs whose CPU model doesn't expose those
+      # features). 6.9.3 is the newest release still built on RHEL 8.10 --
+      # plain x86-64 baseline -- so Linux alone stays on it. Windows and
+      # macOS keep the workflow-level QT_VERSION (6.10.3).
+      QT_VERSION: '6.9.3'
     steps:
       - uses: actions/checkout@v4
 

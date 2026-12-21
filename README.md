@@ -56,6 +56,13 @@ signature and does not silence Gatekeeper.
 macOS builds require **macOS 13 or later** (the floor of the Qt version used
 for the release builds).
 
+The Linux AppImage runs on any **x86-64** CPU (the plain x86-64 baseline,
+SSE2 only) — it is built against Qt 6.9.3 rather than 6.10.x because official
+Qt 6.10 Linux binaries require x86-64-v2 (SSSE3/SSE4.1/SSE4.2/POPCNT) and
+abort with "Incompatible processor" on older CPUs. If you run Linux Mint in a
+VM and see that message, the VM's CPU model is hiding those features from the
+guest — switching it to `host` / `host-passthrough` also helps.
+
 If an older release shows "app is damaged and can't be opened", its bundle
 signature was invalidated during packaging; copy the `.app` out of the dmg
 and run `codesign --force --deep --sign - UbiBotSerialAssistant.app` to
